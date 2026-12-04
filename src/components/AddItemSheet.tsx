@@ -69,6 +69,8 @@ export function AddItemSheet({
   const [showDetails, setShowDetails] = useState(false)
   const [imageFailed, setImageFailed] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
+  /** True once the search field has been swapped out at least once */
+  const [remounted, setRemounted] = useState(false)
 
   const meta = MODE_META[mode]
   const trimmed = query.trim()
@@ -124,6 +126,7 @@ export function AddItemSheet({
 
   const switchMode = (next: Mode) => {
     setMode(next)
+    setRemounted(true)
     setQuery('')
     setPlaces([])
     setMovies([])
@@ -133,6 +136,7 @@ export function AddItemSheet({
 
   const openDraft = (next: Draft, withDetails = false) => {
     setDraft(next)
+    setRemounted(true)
     setShowDetails(withDetails)
     setImageFailed(false)
     setError(null)
@@ -496,7 +500,10 @@ export function AddItemSheet({
                 placeholder={meta.placeholder}
                 aria-label={meta.placeholder}
                 className="field pl-11 pr-11"
-                autoFocus
+                // On open the sheet focuses this; after a mode switch or
+                // coming back from the preview it remounts and focuses itself
+                data-autofocus
+                autoFocus={remounted}
               />
               {isSearching && (
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">{spinner}</div>

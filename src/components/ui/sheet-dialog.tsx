@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE } from '@/lib/motion'
 
@@ -9,6 +9,13 @@ import { DURATION, EASE } from '@/lib/motion'
  * and drops back to the bottom edge (spatial consistency); the dialog scales
  * in from 0.96. Render it inside <AnimatePresence> so the exit plays.
  * Reduced motion: opacity only.
+ *
+ * To focus a field as the sheet opens, mark it `data-autofocus` instead of
+ * `autoFocus`. The phone sheet starts translated below the screen, and iOS
+ * scrolls the page to reveal whatever takes focus there, which leaves the
+ * risen sheet pushed off the top. So the keyboard is raised by a stand-in
+ * field that is already on screen, and focus moves to the real one once the
+ * sheet has landed.
  */
 export function SheetDialog({
   label,
@@ -24,6 +31,23 @@ export function SheetDialog({
   const [isWide] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches
   )
+
+  const rises = !reduce && !isWide
+  const panelRef = useRef<HTMLDivElement>(null)
+  const standInRef = useRef<HTMLInputElement>(null)
+
+  const focusField = () =>
+    panelRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+
+  // Runs in the commit that follows the tap, which is what lets iOS show the
+  // keyboard for a programmatic focus
+  useLayoutEffect(() => {
+    if (!panelRef.current?.querySelector('[data-autofocus]')) return
+    if (rises) standInRef.current?.focus()
+    else focusField()
+    // Only as the sheet opens
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const panel = reduce
     ? {
@@ -56,12 +80,28 @@ export function SheetDialog({
       exit={{
         opacity: 0,
         transition: {
-          duration: !reduce && !isWide ? DURATION.sheetOut : DURATION.exit,
+          duration: rises ? DURATION.sheetOut : DURATION.exit,
           ease: EASE.outQuart,
         },
       }}
     >
+      {rises && (
+        <input
+          ref={standInRef}
+          type="text"
+          aria-hidden="true"
+          tabIndex={-1}
+          // 16px keeps iOS from zooming the page on focus
+          className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0 text-base"
+        />
+      )}
       <motion.div
+        ref={panelRef}
+        onAnimationComplete={() => {
+          // Hand over only if the stand-in still has focus: not on exit, and
+          // not if the user has already tapped something else
+          if (document.activeElement === standInRef.current) focusField()
+        }}
         role="dialog"
         aria-modal="true"
         aria-label={label}

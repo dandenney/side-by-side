@@ -59,6 +59,9 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
   const [error, setError] = useState<string | null>(null)
 
   const inDetails = place !== null || handMade
+  /** True once the details step has been shown */
+  const [leftSearch, setLeftSearch] = useState(false)
+  if (inDetails && !leftSearch) setLeftSearch(true)
 
   // Live search: wait for a pause in typing, and drop responses that a newer
   // keystroke has made stale
@@ -191,7 +194,10 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search for a course"
                 aria-label="Search for a course"
-                autoFocus
+                // On open the sheet focuses this; coming back from the
+                // details step it remounts and focuses itself
+                data-autofocus
+                autoFocus={leftSearch}
                 className="field pl-10 pr-10"
               />
               {isSearching && (

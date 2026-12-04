@@ -118,7 +118,7 @@ export function AddGrocerySheet({ items, history, onAdd, onClose }: AddGrocerySh
             autoCapitalize="sentences"
             autoComplete="off"
             className="field flex-1"
-            autoFocus
+            data-autofocus
           />
           <button type="submit" disabled={!name.trim()} className="btn-primary shrink-0 disabled:opacity-50">
             Add
