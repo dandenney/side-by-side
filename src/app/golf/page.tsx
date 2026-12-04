@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { Flag, Map, Plus, Target } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -36,6 +37,7 @@ export default function GolfPage() {
   const [view, setView] = useState<View>('wants')
   const [accessFilter, setAccessFilter] = useState<AccessType[]>([])
   const [isAdding, setIsAdding] = useState(false)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     if (!loading && !user) router.push('/login')
@@ -110,14 +112,22 @@ export default function GolfPage() {
               key={key}
               onClick={() => setView(key)}
               aria-pressed={view === key}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors duration-150 ${
+              className={`relative flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm transition-colors duration-150 ${
                 view === key
-                  ? 'bg-tint font-semibold text-tint-ink'
+                  ? 'font-semibold text-tint-ink'
                   : 'font-medium text-ink-faint hover:text-ink-soft'
               }`}
             >
-              <Icon className="size-4 shrink-0" />
-              <span className="truncate">{label}</span>
+              {view === key && (
+                <motion.span
+                  layoutId="golf-view-pill"
+                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-full bg-tint"
+                  aria-hidden
+                />
+              )}
+              <Icon className="relative size-4 shrink-0" />
+              <span className="relative truncate">{label}</span>
             </button>
           ))}
         </div>
@@ -206,17 +216,20 @@ export default function GolfPage() {
         )}
       </div>
 
-      <button
+      <motion.button
         onClick={() => setIsAdding(true)}
+        whileTap={reduceMotion ? undefined : { scale: 0.92 }}
         aria-label="Add a course"
         className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
       >
         <Plus className="size-6" />
-      </button>
+      </motion.button>
 
-      {isAdding && (
-        <AddCourseModal onClose={() => setIsAdding(false)} onAdded={load} />
-      )}
+      <AnimatePresence>
+        {isAdding && (
+          <AddCourseModal onClose={() => setIsAdding(false)} onAdded={load} />
+        )}
+      </AnimatePresence>
     </main>
   )
 }

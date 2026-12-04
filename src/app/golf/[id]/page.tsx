@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { AnimatePresence } from 'framer-motion'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { format } from 'date-fns'
@@ -273,13 +274,15 @@ export default function CourseDetailPage() {
               Delete course
             </button>
 
-            {isLogging && (
-              <LogRoundModal
-                course={course}
-                onClose={() => setIsLogging(false)}
-                onLogged={load}
-              />
-            )}
+            <AnimatePresence>
+              {isLogging && (
+                <LogRoundModal
+                  course={course}
+                  onClose={() => setIsLogging(false)}
+                  onLogged={load}
+                />
+              )}
+            </AnimatePresence>
           </>
         )}
       </div>

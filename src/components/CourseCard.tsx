@@ -26,7 +26,7 @@ export function CourseCard({ course, showPlayedMarker }: CourseCardProps) {
   return (
     <Link
       href={`/golf/${course.id}`}
-      className="card flex flex-col overflow-hidden transition-shadow duration-150 hover:shadow-pop"
+      className="card flex flex-col overflow-hidden transition-[transform,box-shadow] duration-150 ease-out-quart hover:shadow-pop active:scale-[0.98]"
     >
       <div className="relative w-full overflow-hidden bg-surface-2" style={{ aspectRatio: '16/9' }}>
         {course.imageUrl ? (

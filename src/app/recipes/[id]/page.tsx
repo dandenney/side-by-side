@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -277,6 +278,8 @@ function Section({
   )
 }
 
+const EASE_OUT_QUART = [0.25, 1, 0.5, 1] as const
+
 function StageAction({
   recipe,
   saving,
@@ -286,50 +289,72 @@ function StageAction({
   saving: boolean
   onMarkTried: (rating: RecipeRating) => void
 }) {
-  if (recipe.status === 'tried') {
-    const up = recipe.rating === 'up'
-    return (
-      <div className="card flex items-center justify-center gap-2 p-4">
-        <span
-          className={`flex size-8 items-center justify-center rounded-full text-white ${
-            up ? 'bg-emerald-600' : 'bg-rose-600'
-          }`}
-        >
-          {up ? <ThumbsUp className="size-4" /> : <ThumbsDown className="size-4" />}
-        </span>
-        <span className="text-sm text-ink-soft">
-          Tried
-          {recipe.triedAt
-            ? ` · ${recipe.triedAt.toLocaleDateString()}`
-            : ''}
-        </span>
-      </div>
-    )
-  }
+  const reduce = useReducedMotion()
+  const tried = recipe.status === 'tried'
+  const up = recipe.rating === 'up'
+  const fade = { duration: reduce ? 0.15 : 0.2, ease: EASE_OUT_QUART }
 
+  // The card stays put; its contents crossfade from "rate it" to the result.
+  // Rating a recipe happens once per recipe, so the badge earns a small pop.
   return (
-    <div className="card p-4">
-      <p className="mb-3 text-center text-sm font-medium text-ink-soft">
-        Made it? Rate it and it moves to Tried.
-      </p>
-      <div className="flex gap-3">
-        <button
-          disabled={saving}
-          onClick={() => onMarkTried('up')}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          <ThumbsUp className="size-4" />
-          Thumbs up
-        </button>
-        <button
-          disabled={saving}
-          onClick={() => onMarkTried('down')}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
-        >
-          <ThumbsDown className="size-4" />
-          Thumbs down
-        </button>
-      </div>
+    <div className="card relative overflow-hidden p-4">
+      <AnimatePresence mode="popLayout" initial={false}>
+        {tried ? (
+          <motion.div
+            key="tried"
+            className="flex items-center justify-center gap-2"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: fade }}
+            exit={{ opacity: 0, transition: fade }}
+          >
+            <motion.span
+              className={`flex size-8 items-center justify-center rounded-full text-white ${
+                up ? 'bg-emerald-600' : 'bg-rose-600'
+              }`}
+              initial={reduce ? false : { scale: 0.8 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', duration: 0.4, bounce: 0.25 }}
+            >
+              {up ? <ThumbsUp className="size-4" /> : <ThumbsDown className="size-4" />}
+            </motion.span>
+            <span className="text-sm text-ink-soft">
+              Tried
+              {recipe.triedAt
+                ? ` · ${recipe.triedAt.toLocaleDateString()}`
+                : ''}
+            </span>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="rate"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1, transition: fade }}
+            exit={{ opacity: 0, transition: fade }}
+          >
+            <p className="mb-3 text-center text-sm font-medium text-ink-soft">
+              Made it? Rate it and it moves to Tried.
+            </p>
+            <div className="flex gap-3">
+              <button
+                disabled={saving}
+                onClick={() => onMarkTried('up')}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white transition-[transform,background-color] duration-150 ease-out-quart hover:bg-emerald-700 active:scale-[0.97] disabled:opacity-50"
+              >
+                <ThumbsUp className="size-4" />
+                Thumbs up
+              </button>
+              <button
+                disabled={saving}
+                onClick={() => onMarkTried('down')}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full bg-rose-600 py-2.5 text-sm font-semibold text-white transition-[transform,background-color] duration-150 ease-out-quart hover:bg-rose-700 active:scale-[0.97] disabled:opacity-50"
+              >
+                <ThumbsDown className="size-4" />
+                Thumbs down
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

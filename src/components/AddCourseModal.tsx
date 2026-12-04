@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SheetDialog } from '@/components/ui/sheet-dialog'
 import { MapPin, Search, X, Pencil, Loader2 } from 'lucide-react'
 import {
   ACCESS_TYPES,
@@ -142,17 +143,7 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Add a course"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-pop md:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <SheetDialog label="Add a course" onClose={onClose}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 className="font-display text-2xl font-bold text-hue-deep">
             {inDetails ? 'Course details' : 'Add a course'}
@@ -362,7 +353,6 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </SheetDialog>
   )
 }

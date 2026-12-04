@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { SheetDialog } from '@/components/ui/sheet-dialog'
 import { Loader2, ThumbsDown, ThumbsUp, X } from 'lucide-react'
 import { Course, GolfRating } from '@/types/golf'
 import { createRound } from '@/lib/supabase/golf'
@@ -53,17 +54,7 @@ export function LogRoundModal({ course, onClose, onLogged }: LogRoundModalProps)
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4"
-      onClick={onClose}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Log a round at ${course.name}`}
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-pop md:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <SheetDialog label={`Log a round at ${course.name}`} onClose={onClose}>
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-2xl font-bold text-hue-deep">
@@ -184,7 +175,6 @@ export function LogRoundModal({ course, onClose, onLogged }: LogRoundModalProps)
             </button>
           </div>
         </div>
-      </div>
-    </div>
+    </SheetDialog>
   )
 }

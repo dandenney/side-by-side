@@ -7,7 +7,7 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
   return (
     <Link
       href={`/recipes/${recipe.id}`}
-      className="card group flex flex-col overflow-hidden transition-shadow duration-150 hover:shadow-pop"
+      className="card group flex flex-col overflow-hidden transition-[transform,box-shadow] duration-150 ease-out-quart hover:shadow-pop active:scale-[0.98]"
     >
       <div className="relative aspect-square overflow-hidden">
         <RecipeImage

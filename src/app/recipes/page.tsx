@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Search, UtensilsCrossed, ChefHat, Plus } from 'lucide-react'
@@ -18,6 +19,7 @@ export default function RecipesPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [stage, setStage] = useState<RecipeStatus>('to_try')
+  const reduceMotion = useReducedMotion()
   const [query, setQuery] = useState('')
   const [selectedTags, setSelectedTags] = useState<string[]>([])
 
@@ -62,14 +64,22 @@ export default function RecipesPage() {
               key={key}
               onClick={() => setStage(key)}
               aria-pressed={stage === key}
-              className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm transition-colors duration-150 ${
+              className={`relative flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm transition-colors duration-150 ${
                 stage === key
-                  ? 'bg-tint font-semibold text-tint-ink'
+                  ? 'font-semibold text-tint-ink'
                   : 'font-medium text-ink-faint hover:text-ink-soft'
               }`}
             >
-              <Icon className="size-4" />
-              {label}
+              {stage === key && (
+                <motion.span
+                  layoutId="recipe-stage-pill"
+                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                  className="absolute inset-0 rounded-full bg-tint"
+                  aria-hidden
+                />
+              )}
+              <Icon className="relative size-4" />
+              <span className="relative">{label}</span>
             </button>
           ))}
         </div>
