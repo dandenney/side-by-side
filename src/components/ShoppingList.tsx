@@ -290,9 +290,9 @@ export function ShoppingList() {
                               <AnimatePresence>
                                 {showEditControls === item.id && (
                                   <motion.div
-                                    initial={{ opacity: 0, scale: 0.8 }}
+                                    initial={{ opacity: 0, scale: 0.9 }}
                                     animate={{ opacity: 1, scale: 1 }}
-                                    exit={{ opacity: 0, scale: 0.8 }}
+                                    exit={{ opacity: 0, scale: 0.9 }}
                                     transition={SPRING.snappy}
                                     className="flex gap-1"
                                   >
@@ -347,7 +347,7 @@ export function ShoppingList() {
             <motion.button
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
+              exit={{ opacity: 0, y: 16, transition: { duration: DURATION.exit, ease: EASE.outQuart } }}
               transition={{ duration: DURATION.enter, ease: EASE.outQuart }}
               onClick={archiveChecked}
               className="btn-primary fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 md:bottom-8"
@@ -449,7 +449,7 @@ function CheckCircle({ checked }: { checked: boolean }) {
     const id = ++run.current
     if (checked) {
       animate(scope.current, { scale: 1.12 }, { duration: 0.1, ease: EASE.outQuart }).then(() => {
-        if (run.current === id && scope.current) animate(scope.current, { scale: 1 }, SPRING.pop)
+        if (run.current === id && scope.current) animate(scope.current, { scale: 1 }, SPRING.snappy)
       })
     } else {
       animate(scope.current, { scale: 1 }, SPRING.snappy)

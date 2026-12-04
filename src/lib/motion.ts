@@ -25,6 +25,7 @@ export const SPRING = {
   snappy: { type: 'spring', stiffness: 500, damping: 38 },
   /** Shared-layout morphs (card -> detail) */
   layout: { type: 'spring', stiffness: 300, damping: 30, mass: 1 },
-  /** Rare, earned moments (rating a recipe, checking off an item) */
+  /** Rare, earned moments only (rating a recipe). Visible bounce: never on
+   *  anything done tens of times a day */
   pop: { type: 'spring', duration: 0.4, bounce: 0.25 },
 } as const

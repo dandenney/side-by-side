@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
+import { useId } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { SPRING } from '@/lib/motion'
 import { Store } from '@/types/grocery'
@@ -12,6 +12,11 @@ interface AnimatedStoreSelectorProps {
   storeOptions?: ReadonlyArray<{ readonly value: Store; readonly color: string }>
 }
 
+/**
+ * Store picker. The active pill slides between stores with a shared layoutId,
+ * the same pattern as the TabBar and the Recipes/Golf segmented toggles, so
+ * it animates with transforms instead of measuring and animating width.
+ */
 const AnimatedStoreSelector = ({
   value,
   onChange,
@@ -23,74 +28,38 @@ const AnimatedStoreSelector = ({
     { value: 'K&S', color: 'red' }
   ]
 }: AnimatedStoreSelectorProps) => {
-  // Track position of the active element
-  const [activeButtonData, setActiveButtonData] = useState<{ left: number; width: number } | null>(null)
-  const [isInitialized, setIsInitialized] = useState(false)
   const shouldReduceMotion = useReducedMotion()
-
-  // Create refs for measuring button positions
-  const containerRef = useRef<HTMLDivElement>(null)
-  const buttonRefs = useRef<Record<string, HTMLButtonElement | null>>({})
-
-  // Initial setup and position updates
-  useEffect(() => {
-    // Function to calculate and set active button position
-    const updateActiveButtonPosition = () => {
-      if (!containerRef.current || !buttonRefs.current[value]) return
-
-      const containerRect = containerRef.current.getBoundingClientRect()
-      const buttonRect = buttonRefs.current[value].getBoundingClientRect()
-
-      setActiveButtonData({
-        left: buttonRect.left - containerRect.left,
-        width: buttonRect.width
-      })
-
-      if (!isInitialized) {
-        setIsInitialized(true)
-      }
-    }
-
-    // Update positions on mount and when value changes
-    updateActiveButtonPosition()
-
-    // Also update on resize to handle responsive layouts
-    window.addEventListener('resize', updateActiveButtonPosition)
-    return () => window.removeEventListener('resize', updateActiveButtonPosition)
-  }, [value, isInitialized])
+  // Unique per instance, so two selectors on screen never share a pill
+  const pillId = `store-pill-${useId()}`
 
   return (
     <div
-      ref={containerRef}
       className={`relative flex justify-between overflow-hidden rounded-full bg-surface-2 p-1 font-medium ${className}`}
     >
-      {/* Background indicator - using layout animation instead of entry/exit */}
-      {activeButtonData && (
-        <motion.div
-          layout
-          initial={false}
-          className="absolute bottom-1 top-1 z-0 rounded-full bg-tint"
-          animate={{
-            x: activeButtonData.left,
-            width: activeButtonData.width
-          }}
-          transition={shouldReduceMotion ? { duration: 0 } : SPRING.snappy}
-        />
-      )}
-
-      {/* Store options */}
-      {storeOptions.map((option) => (
-        <button
-          key={option.value}
-          ref={el => { buttonRefs.current[option.value] = el }}
-          onClick={() => onChange(option.value)}
-          className={`relative z-10 flex-1 rounded-full px-3 py-1.5 text-sm transition-colors duration-200 ${
-            value === option.value ? 'font-semibold text-tint-ink' : 'text-ink-faint hover:text-ink-soft'
-          }`}
-        >
-          {option.value}
-        </button>
-      ))}
+      {storeOptions.map((option) => {
+        const active = value === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            aria-pressed={active}
+            className={`relative flex-1 rounded-full px-3 py-1.5 text-sm transition-colors duration-200 ${
+              active ? 'font-semibold text-tint-ink' : 'text-ink-faint hover:text-ink-soft'
+            }`}
+          >
+            {active && (
+              <motion.span
+                layoutId={pillId}
+                transition={shouldReduceMotion ? { duration: 0 } : SPRING.snappy}
+                className="absolute inset-0 rounded-full bg-tint"
+                aria-hidden
+              />
+            )}
+            <span className="relative">{option.value}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

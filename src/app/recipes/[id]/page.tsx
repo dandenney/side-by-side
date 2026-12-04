@@ -292,6 +292,12 @@ function StageAction({
   const tried = recipe.status === 'tried'
   const up = recipe.rating === 'up'
   const fade = { duration: reduce ? DURATION.exit : DURATION.enter, ease: EASE.outQuart }
+  // The outgoing block is taller than the card it leaves behind, so it exits
+  // quickly with a slight blur to read as one change instead of a clipped
+  // double exposure
+  const leave = reduce
+    ? { opacity: 0, transition: { duration: DURATION.exit } }
+    : { opacity: 0, filter: 'blur(2px)', transition: { duration: DURATION.exit, ease: EASE.outQuart } }
 
   // The card stays put; its contents crossfade from "rate it" to the result.
   // Rating a recipe happens once per recipe, so the badge earns a small pop.
@@ -328,7 +334,7 @@ function StageAction({
             key="rate"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1, transition: fade }}
-            exit={{ opacity: 0, transition: fade }}
+            exit={leave}
           >
             <p className="mb-3 text-center text-sm font-medium text-ink-soft">
               Made it? Rate it and it moves to Tried.

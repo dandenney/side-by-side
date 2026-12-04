@@ -38,6 +38,9 @@ export function SheetDialog({
           exit: { opacity: 0, scale: 0.96, transition: { duration: DURATION.exit, ease: EASE.outQuart } },
         }
       : {
+          // Keep the `y` shorthand. A full `transform: 'translateY(…)'` string
+          // runs on the GPU in framer-motion 12, but measured on the dev build
+          // it flashes back to 100% for one frame as the animation commits
           initial: { y: '100%' },
           animate: { y: 0, transition: { duration: DURATION.sheetIn, ease: EASE.drawer } },
           exit: { y: '100%', transition: { duration: DURATION.sheetOut, ease: EASE.drawer } },
@@ -49,7 +52,14 @@ export function SheetDialog({
       onClick={onClose}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
-      exit={{ opacity: 0, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
+      // The backdrop clears as the panel finishes leaving, not before
+      exit={{
+        opacity: 0,
+        transition: {
+          duration: !reduce && !isWide ? DURATION.sheetOut : DURATION.exit,
+          ease: EASE.outQuart,
+        },
+      }}
     >
       <motion.div
         role="dialog"
