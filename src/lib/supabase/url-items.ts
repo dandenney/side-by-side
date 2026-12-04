@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/client'
+import { itemTitle } from '@/lib/url-item-title'
 import { UrlListItem, Place } from '@/types/url-list'
 
 interface SupabaseUrlItem {
@@ -201,7 +202,7 @@ export async function createUrlItem(item: Omit<UrlListItem, 'id' | 'createdAt' |
   const insertData = {
     url: item.url,
     image_url: storedImageUrl ?? null,
-    title: item.title,
+    title: itemTitle(item),
     description: item.description,
     notes: item.notes,
     date_range_start: item.dateRange?.start,
@@ -312,7 +313,7 @@ export async function updateUrlItem(item: UrlListItem) {
       place_phone_number: item.place?.phoneNumber,
       place_opening_hours: item.place?.openingHours,
       image_url: imageUrl ?? null,
-      title: item.title,
+      title: itemTitle(item),
       description: item.description,
       notes: item.notes,
       date_range_start: item.dateRange?.start,

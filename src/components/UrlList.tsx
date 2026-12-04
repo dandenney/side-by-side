@@ -14,6 +14,9 @@ import { MovieSearchResult } from '@/lib/movies'
 import debounce from 'lodash/debounce'
 import { StarRating } from "@/components/ui/star-rating"
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
+import { DevDataToggle, readDataMode } from './DevDataToggle'
+import { itemTitle } from '@/lib/url-item-title'
+import type { DataMode } from './__fixtures__/url-list'
 
 type UrlListProps = {
   listType: 'local' | 'shared'
@@ -30,6 +33,8 @@ export function UrlList({ listType, listId }: UrlListProps) {
   // First fetch in flight. Until it lands, an empty `items` means "unknown",
   // not "empty" — show skeletons, never the empty state.
   const [isFetching, setIsFetching] = useState(true)
+  // Dev-only: swap real data for a break-ui fixture (?data=worst|empty|one|many)
+  const [dataMode, setDataMode] = useState<DataMode | null>(() => readDataMode())
   // Filter chip names from the last visit, so the chip row renders at its
   // final height before the items arrive. UrlList only mounts client-side
   // (pages gate on auth), so reading localStorage here can't mismatch SSR.
@@ -94,6 +99,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
   }
 
   const hasArchivedItems = useMemo(() => items.some(item => item.archived), [items])
+  const hasUnarchivedItems = useMemo(() => items.some(item => !item.archived), [items])
 
   // Get unique tags from all items
   const existingTags = useMemo(() => {
@@ -107,13 +113,13 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const filterChips = isFetching ? cachedChips : existingTags
 
   useEffect(() => {
-    if (isFetching) return
+    if (isFetching || dataMode) return // never cache fixture tag names
     try {
       localStorage.setItem(chipCacheKey, JSON.stringify(existingTags))
     } catch {
       // storage full or blocked: the chip row just won't be pre-sized next time
     }
-  }, [isFetching, existingTags, chipCacheKey])
+  }, [isFetching, existingTags, chipCacheKey, dataMode])
 
   const itemVariants = {
     initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 },
@@ -173,6 +179,13 @@ export function UrlList({ listType, listId }: UrlListProps) {
   useEffect(() => {
     async function loadData() {
       try {
+        if (process.env.NODE_ENV !== 'production' && dataMode) {
+          const { urlListFixture } = await import('./__fixtures__/url-list')
+          const fixture = urlListFixture(dataMode, listType, listId)
+          setItems(fixture.items)
+          setTags(fixture.tags)
+          return
+        }
         const [itemsData, tagsData] = await Promise.all([
           getUrlItems(listType, listId),
           getTags(listType, listId)
@@ -186,7 +199,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
       }
     }
     loadData()
-  }, [listType, listId])
+  }, [listType, listId, dataMode])
 
   useEffect(() => {
     setMounted(true)
@@ -692,23 +705,31 @@ export function UrlList({ listType, listId }: UrlListProps) {
     <FeatureErrorBoundary featureName="URL List">
       <div>
         <div className="mx-auto w-full max-w-md space-y-4 pb-32 md:max-w-2xl lg:max-w-4xl">
-          {/* Tag Filter */}
-          <div className="flex flex-wrap gap-2">
-            {[null, 'untagged', ...filterChips].map((tag) => (
+          {/* Tag Filter: one sideways-scrolling row on phones (a wall of
+              wrapped chips pushes every card below the fold), wrapping on
+              wider screens. Hidden when there's nothing to filter. */}
+          {(isFetching || hasUnarchivedItems) && (
+          <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
+            {[null, 'untagged', ...filterChips].map((tag) => {
+              const label = tag === null ? 'All' : tag === 'untagged' ? 'Untagged' : tag
+              return (
               <button
                 key={tag ?? '__all__'}
                 onClick={() => setSelectedTag(tag)}
-                className={`flex min-h-[36px] items-center gap-1 rounded-full py-1 pl-2 pr-2.5 text-sm transition-colors duration-150 ${
+                title={label}
+                className={`flex min-h-[36px] max-w-[16rem] shrink-0 items-center gap-1 rounded-full py-1 pl-2 pr-2.5 text-sm transition-colors duration-150 ${
                   selectedTag === tag
                     ? 'bg-hue-strong font-semibold text-on-hue'
                     : 'border border-line bg-surface font-medium text-ink-soft hover:text-ink'
                 }`}
               >
-                <TagIcon className="size-3" />
-                <span>{tag === null ? 'All' : tag === 'untagged' ? 'Untagged' : tag}</span>
+                <TagIcon className="size-3 shrink-0" />
+                <span className="truncate whitespace-nowrap">{label}</span>
               </button>
-            ))}
+              )
+            })}
           </div>
+          )}
 
           {isFetching && (
             // Same box as a real card: 16:9 image, p-3, a text-sm title line
@@ -780,27 +801,20 @@ export function UrlList({ listType, listId }: UrlListProps) {
                     transition={layoutTransition}
                     style={{ aspectRatio: '16/9' }}
                   >
-                    {item.imageUrl ? (
-                      <Image
-                        src={item.imageUrl}
-                        alt={item.title}
-                        fill
-                        className="object-cover ring-1 ring-inset ring-black/10"
-                        sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 20vw"
-                      />
-                    ) : (
-                      <div className="absolute inset-0 flex items-center justify-center text-ink-faint/50">
-                        <ImageIcon className="size-8" />
-                      </div>
-                    )}
+                    <CardImage src={item.imageUrl} alt={itemTitle(item)} />
                   </motion.div>
                   <div className="p-3 flex-1 flex flex-col gap-2">
+                    {/* Clamped so one SEO-length og:title can't stretch the row;
+                        the full title is in the tooltip and the detail view.
+                        overflow-wrap: anywhere lets a raw-URL title wrap. */}
                     <motion.h3
-                      className="text-sm font-semibold text-ink text-balance"
+                      className="line-clamp-3 text-sm font-semibold text-ink text-balance [overflow-wrap:anywhere]"
                       layoutId={`title-${item.id}`}
                       transition={layoutTransition}
+                      title={itemTitle(item)}
+                      dir="auto"
                     >
-                      {item.title}
+                      {itemTitle(item)}
                     </motion.h3>
                     <motion.div
                       className="flex flex-wrap gap-1"
@@ -808,18 +822,29 @@ export function UrlList({ listType, listId }: UrlListProps) {
                       transition={layoutTransition}
                     >
                       {item.tags?.length ? (
-                        item.tags.slice(0, 2).map(tag => (
-                          <span
-                            key={tag.id}
-                            className="inline-flex items-center gap-1 rounded-full bg-tint py-0.5 pl-1.5 pr-2 text-xs font-medium text-tint-ink"
-                          >
-                            <TagIcon className="size-3" />
-                            {tag.name}
-                          </span>
-                        ))
+                        <>
+                          {item.tags.slice(0, 2).map(tag => (
+                            <span
+                              key={tag.id}
+                              title={tag.name}
+                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-tint py-0.5 pl-1.5 pr-2 text-xs font-medium text-tint-ink"
+                            >
+                              <TagIcon className="size-3 shrink-0" />
+                              <span className="truncate">{tag.name}</span>
+                            </span>
+                          ))}
+                          {item.tags.length > 2 && (
+                            <span
+                              title={item.tags.slice(2).map(t => t.name).join(', ')}
+                              className="inline-flex items-center rounded-full bg-tint px-2 py-0.5 text-xs font-medium tabular-nums text-tint-ink"
+                            >
+                              +{item.tags.length - 2}
+                            </span>
+                          )}
+                        </>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-1.5 pr-2 text-xs text-ink-faint">
-                          <TagIcon className="size-3" />
+                          <TagIcon className="size-3 shrink-0" />
                           Untagged
                         </span>
                       )}
@@ -830,6 +855,10 @@ export function UrlList({ listType, listId }: UrlListProps) {
             </AnimatePresence>
           </section>
         </div>
+
+      {process.env.NODE_ENV !== 'production' && (
+        <DevDataToggle mode={dataMode} onChange={setDataMode} />
+      )}
 
       {/* Add Item Button */}
       <motion.button
@@ -953,7 +982,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
                         >
                           <Image
                             src={selectedItem.imageUrl}
-                            alt={selectedItem.title}
+                            alt={itemTitle(selectedItem)}
                             fill
                             className="object-cover ring-1 ring-inset ring-black/10"
                             sizes="(max-width: 768px) 100vw, 56rem"
@@ -980,7 +1009,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
                         layoutId={`title-${selectedItem.id}`}
                         transition={layoutTransition}
                       >
-                        {selectedItem.title}
+                        {itemTitle(selectedItem)}
                       </motion.h2>
 
                       <div className="space-y-4">
@@ -1262,5 +1291,33 @@ export function UrlList({ listType, listId }: UrlListProps) {
       </AnimatePresence>
       </div>
     </FeatureErrorBoundary>
+  )
+}
+
+/**
+ * Card image with a fallback: an og:image whose signed URL expired, or a
+ * host that's gone, shows the same placeholder as "no image" instead of the
+ * browser's broken-image icon and alt text.
+ */
+function CardImage({ src, alt }: { src?: string; alt: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => setFailed(false), [src])
+
+  if (!src || failed) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center text-ink-faint/50">
+        <ImageIcon className="size-8" />
+      </div>
+    )
+  }
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      onError={() => setFailed(true)}
+      className="object-cover ring-1 ring-inset ring-black/10"
+      sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 20vw"
+    />
   )
 }
