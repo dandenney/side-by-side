@@ -56,6 +56,7 @@ Shared vocabulary (classes in `globals.css`):
 - Segmented controls: `bg-surface-2` track, `bg-tint text-tint-ink` active segment (see `AnimatedStoreSelector`, recipes stage toggle).
 - FAB: fixed `bottom-24 right-4` (above tab bar), `size-14 rounded-full bg-hue-strong shadow-pop`; `md:bottom-8 md:right-8`.
 - Modals: `rounded-3xl bg-surface shadow-pop` over `bg-black/50`.
+- Add flows: one `SheetDialog` (bottom sheet on phones) with two steps: find it (live search or paste a link), then confirm with a preview, tags and notes, and a Save button pinned to the bottom (see `AddItemSheet`).
 - Empty states: `size-16` tint circle + icon, display-font lead, one warm sentence.
 - Loading: skeletons (`animate-pulse` + `bg-surface-2` shapes), not spinners.
 

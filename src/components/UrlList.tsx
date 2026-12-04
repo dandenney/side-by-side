@@ -1,18 +1,16 @@
 'use client'
 
-import { useState, useMemo, useEffect, useCallback } from 'react'
+import { useState, useMemo, useEffect } from 'react'
 import { UrlListItem, Tag } from '@/types/url-list'
-import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, StickyNote, Archive, Search, Calendar, MapPin, Phone, Film } from 'lucide-react'
+import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, StickyNote, Archive, Calendar, MapPin, Phone } from 'lucide-react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import Image from 'next/image'
 import TagInput from './TagInput'
-import { createUrlItem, getUrlItems, updateUrlItem, deleteUrlItem, archiveUrlItem } from '@/lib/supabase/url-items'
+import { getUrlItems, updateUrlItem, deleteUrlItem, archiveUrlItem } from '@/lib/supabase/url-items'
 import { getTags, createTag, deleteTag, addTagToItem, removeTagFromItem, getItemTags } from '@/lib/supabase/tags'
 import { ImageIcon } from 'lucide-react'
-import { PlaceSearchResult } from '@/lib/google/places'
-import { MovieSearchResult } from '@/lib/movies'
-import debounce from 'lodash/debounce'
+import { AddItemSheet } from './AddItemSheet'
 import { StarRating } from "@/components/ui/star-rating"
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 import { DevDataToggle, readDataMode } from './DevDataToggle'
@@ -27,10 +25,8 @@ type UrlListProps = {
 export function UrlList({ listType, listId }: UrlListProps) {
   const [items, setItems] = useState<UrlListItem[]>([])
   const [tags, setTags] = useState<Tag[]>([])
-  const [newUrl, setNewUrl] = useState('')
   const [selectedItem, setSelectedItem] = useState<UrlListItem | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
-  const [isLoading, setIsLoading] = useState(false)
   // First fetch in flight. Until it lands, an empty `items` means "unknown",
   // not "empty" — show skeletons, never the empty state.
   const [isFetching, setIsFetching] = useState(true)
@@ -51,53 +47,9 @@ export function UrlList({ listType, listId }: UrlListProps) {
   })
   const [editingItem, setEditingItem] = useState<UrlListItem | null>(null)
   const [editForm, setEditForm] = useState<Partial<UrlListItem>>({})
-  const [error, setError] = useState<string | null>(null)
-  const [inputType, setInputType] = useState<'url' | 'place' | 'movie'>('url')
-  const [searchResults, setSearchResults] = useState<PlaceSearchResult[]>([])
-  const [selectedPlace, setSelectedPlace] = useState<PlaceSearchResult | null>(null)
-  const [movieSearchResults, setMovieSearchResults] = useState<MovieSearchResult[]>([])
-  const [selectedMovie, setSelectedMovie] = useState<MovieSearchResult | null>(null)
-  const [isSearching, setIsSearching] = useState(false)
   const [mounted, setMounted] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
-  const [isCreatingNewItem, setIsCreatingNewItem] = useState(false)
   const shouldReduceMotion = useReducedMotion()
-
-  const inputTypeOptions = [
-    { value: 'url', icon: Link, label: 'URL' },
-    { value: 'place', icon: MapPin, label: 'Place' },
-    { value: 'movie', icon: Film, label: 'Movie' }
-  ] as const
-
-  const InputTypeSelector = ({
-    value,
-    onChange,
-    className,
-  }: {
-    value: 'url' | 'place' | 'movie',
-    onChange: (value: 'url' | 'place' | 'movie') => void,
-    className?: string
-  }) => {
-    return (
-      <div className={`relative flex justify-end rounded-full bg-surface-2 p-1 font-medium ${className}`}>
-        {inputTypeOptions.map((option) => (
-          <button
-            key={option.value}
-            onClick={() => onChange(option.value)}
-            className={`relative z-10 flex-1 rounded-full px-3 py-1.5 text-sm transition-colors ease-in-out ${
-              value === option.value ? 'bg-tint font-semibold text-tint-ink' : 'text-ink-faint hover:text-ink-soft'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-1">
-              <option.icon className="w-4 h-4" />
-              <span>{option.label}</span>
-            </div>
-          </button>
-        ))}
-      </div>
-    )
-  }
 
   const hasArchivedItems = useMemo(() => items.some(item => item.archived), [items])
   const hasUnarchivedItems = useMemo(() => items.some(item => !item.archived), [items])
@@ -141,27 +93,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
     ? { duration: 0 }
     : SPRING.layout
 
-  const fetchMetaData = async (url: string) => {
-    try {
-      const response = await fetch(`/api/meta?url=${encodeURIComponent(url)}`, {
-        method: 'GET',
-        headers: {
-          'Accept': 'application/json',
-        },
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        return null
-      }
-
-      const data = await response.json()
-      return data
-    } catch (error) {
-      return null
-    }
-  }
-
   useEffect(() => {
     async function loadData() {
       try {
@@ -191,133 +122,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
     setMounted(true)
   }, [])
 
-  // Clear search results when input type changes
-  useEffect(() => {
-    setSearchResults([])
-    setMovieSearchResults([])
-    setSelectedPlace(null)
-    setSelectedMovie(null)
-    setSearchQuery('')
-    setNewUrl('')
-  }, [inputType])
-
-  const handleSearchInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setNewUrl(value)
-    setSearchQuery(value)
-    // Clear search results when input changes
-    if (inputType === 'place') {
-      setSearchResults([])
-      setSelectedPlace(null)
-    } else if (inputType === 'movie') {
-      setMovieSearchResults([])
-      setSelectedMovie(null)
-    }
-  }
-
-  const handlePlaceSearch = async () => {
-    if (!searchQuery.trim() || searchQuery.length < 4) {
-      setSearchResults([])
-      return
-    }
-
-    setIsSearching(true)
-    try {
-      const response = await fetch(`/api/places?query=${encodeURIComponent(searchQuery)}`)
-      if (!response.ok) throw new Error('Failed to search places')
-      const results = await response.json()
-      setSearchResults(results)
-    } catch (error) {
-      console.error('Error searching places:', error)
-      setError('Failed to search places. Please try again.')
-    } finally {
-      setIsSearching(false)
-    }
-  }
-
-  const handleMovieSearch = async () => {
-    if (!searchQuery.trim() || searchQuery.length < 3) {
-      setMovieSearchResults([])
-      return
-    }
-
-    setIsSearching(true)
-    try {
-      const response = await fetch(`/api/movies?query=${encodeURIComponent(searchQuery)}`)
-      if (!response.ok) throw new Error('Failed to search movies')
-      const results = await response.json()
-      setMovieSearchResults(results)
-    } catch (error) {
-      console.error('Error searching movies:', error)
-      setError('Failed to search movies. Please try again.')
-    } finally {
-      setIsSearching(false)
-    }
-  }
-
-  const addItem = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newUrl.trim()) return
-
-    setIsLoading(true)
-    setError(null)
-    try {
-      if (inputType === 'url') {
-        const metaData = await fetchMetaData(newUrl)
-
-        if (!metaData) {
-          setError('Failed to retrieve URL information. Please try again or add manually.')
-          return
-        }
-
-        // Create a draft item instead of creating immediately
-        const draftItem: UrlListItem = {
-          id: 'new-item-' + Date.now(), // Temporary ID for new items
-          url: newUrl.trim(),
-          imageUrl: metaData.image || '',
-          title: metaData.title || 'Untitled',
-          description: metaData.description || '',
-          listType,
-          listId,
-          archived: false,
-          tags: [],
-          createdAt: new Date(),
-          updatedAt: new Date(),
-        }
-
-        setIsCreatingNewItem(true)
-        setEditingItem(draftItem)
-        setSelectedItem(draftItem)
-        setNewUrl('')
-        setSearchQuery('')
-        setSearchResults([])
-        setMovieSearchResults([])
-        setIsModalOpen(false)
-      } else if (inputType === 'place') {
-        // If we have search results and a selected place, use handlePlaceSelect
-        if (searchResults.length > 0 && selectedPlace) {
-          await handlePlaceSelectForForm(selectedPlace)
-        } else {
-          setError('Please select a place from the search results')
-          return
-        }
-      } else if (inputType === 'movie') {
-        // If we have search results and a selected movie, use handleMovieSelect
-        if (movieSearchResults.length > 0 && selectedMovie) {
-          await handleMovieSelectForForm(selectedMovie)
-        } else {
-          setError('Please select a movie from the search results')
-          return
-        }
-      }
-    } catch (error) {
-      console.error('Error in addItem:', error)
-      setError('Failed to add item. Please try again.')
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
   const handleCardClick = (item: UrlListItem) => {
     setSelectedItem(item)
   }
@@ -325,7 +129,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const handleCloseModal = () => {
     setSelectedItem(null)
     setEditingItem(null)
-    setIsCreatingNewItem(false)
   }
 
   const startEdit = async (e: React.MouseEvent, item: UrlListItem) => {
@@ -346,62 +149,29 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const handleSaveEdit = async () => {
     if (editingItem) {
       try {
-        if (isCreatingNewItem) {
-          // Creating a new item
-          const itemToCreate = {
-            url: editingItem.url,
-            imageUrl: editingItem.imageUrl || '',
-            title: editingItem.title,
-            description: editingItem.description || '',
-            notes: editingItem.notes || '',
-            dateRange: editingItem.dateRange,
-            place: editingItem.place,
-            listType: editingItem.listType,
-            listId: editingItem.listId,
-            archived: editingItem.archived || false,
-          }
-
-          const createdItem = await createUrlItem(itemToCreate)
-          
-          // Add tags if any were selected
-          if (editingItem.tags && editingItem.tags.length > 0) {
-            for (const tag of editingItem.tags) {
-              await addTagToItem(createdItem.id, tag.id)
-            }
-          }
-
-          // Refresh the items list to get the latest data with tags
-          const refreshedItems = await getUrlItems(listType, listId)
-          setItems(refreshedItems)
-          
-          setIsCreatingNewItem(false)
-          setEditingItem(null)
+        // Updating an existing item
+        const updatedItem = await updateUrlItem(editingItem) as UrlListItem
+        
+        // Refresh the items list to get the latest data with tags
+        const refreshedItems = await getUrlItems(listType, listId)
+        setItems(refreshedItems)
+        
+        // Update the selected item if it's the one being edited
+        const refreshedItem = refreshedItems.find(item => item.id === updatedItem.id)
+        if (refreshedItem) {
+          setSelectedItem(refreshedItem)
+        }
+        
+        setEditingItem(null)
+        
+        // If we're in a tag filter view and the item's tags changed,
+        // we need to close the modal to prevent the broken animation
+        const shouldCloseModal = selectedTag && 
+          ((selectedTag === 'untagged' && editingItem.tags?.length) ||
+          (selectedTag !== 'untagged' && !editingItem.tags?.some((tag: Tag) => tag.name === selectedTag)))
+        
+        if (shouldCloseModal) {
           setSelectedItem(null)
-        } else {
-          // Updating an existing item
-          const updatedItem = await updateUrlItem(editingItem) as UrlListItem
-          
-          // Refresh the items list to get the latest data with tags
-          const refreshedItems = await getUrlItems(listType, listId)
-          setItems(refreshedItems)
-          
-          // Update the selected item if it's the one being edited
-          const refreshedItem = refreshedItems.find(item => item.id === updatedItem.id)
-          if (refreshedItem) {
-            setSelectedItem(refreshedItem)
-          }
-          
-          setEditingItem(null)
-          
-          // If we're in a tag filter view and the item's tags changed,
-          // we need to close the modal to prevent the broken animation
-          const shouldCloseModal = selectedTag && 
-            ((selectedTag === 'untagged' && editingItem.tags?.length) ||
-            (selectedTag !== 'untagged' && !editingItem.tags?.some((tag: Tag) => tag.name === selectedTag)))
-          
-          if (shouldCloseModal) {
-            setSelectedItem(null)
-          }
         }
       } catch (error) {
         alert('Failed to save item. Please try again.')
@@ -443,16 +213,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const handleTagSelect = async (tag: Tag) => {
     if (!editingItem) return;
     
-    // If creating a new item, just update the state
-    if (isCreatingNewItem) {
-      const currentTags = editingItem.tags || [];
-      if (!currentTags.some(t => t.id === tag.id)) {
-        setEditingItem({ ...editingItem, tags: [...currentTags, tag] });
-      }
-      return;
-    }
-
-    // For existing items, update in the database
     try {
       await addTagToItem(editingItem.id, tag.id);
       const updatedItems = await getUrlItems(listType, listId);
@@ -472,14 +232,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const handleTagRemove = async (tagId: string) => {
     if (!editingItem) return;
     
-    // If creating a new item, just update the state
-    if (isCreatingNewItem) {
-      const currentTags = editingItem.tags || [];
-      setEditingItem({ ...editingItem, tags: currentTags.filter(t => t.id !== tagId) });
-      return;
-    }
-
-    // For existing items, update in the database
     try {
       await removeTagFromItem(editingItem.id, tagId);
       const updatedItems = await getUrlItems(listType, listId);
@@ -511,160 +263,6 @@ export function UrlList({ listType, listId }: UrlListProps) {
     const [year, month, day] = dateStr.split('-')
     const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
     return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
-  }
-
-  const handlePlaceSelect = async (place: PlaceSearchResult) => {
-    setIsSearching(true)
-    setError(null)
-    try {
-      const response = await fetch(`/api/places?placeId=${encodeURIComponent(place.placeId)}`)
-      if (!response.ok) throw new Error('Failed to get place details')
-      const placeDetails = await response.json()
-
-      // Generate Google Maps URL for the place
-      const placeUrl = `https://www.google.com/maps/place/?q=place_id:${place.placeId}`
-
-      const newItem = {
-        url: placeUrl,
-        place: {
-          placeId: place.placeId,
-          name: place.name,
-          address: place.address,
-          lat: place.lat,
-          lng: place.lng,
-          types: place.types || [],
-          rating: place.rating,
-          userRatingsTotal: place.userRatingsTotal,
-          priceLevel: place.priceLevel,
-          website: placeDetails.website,
-          phoneNumber: placeDetails.phoneNumber,
-        },
-        title: place.name,
-        description: place.address,
-        listType,
-        listId,
-        archived: false,
-        imageUrl: placeDetails.photoUrl || '',
-      }
-
-      const createdItem = await createUrlItem(newItem)
-
-      setItems(prevItems => [createdItem, ...prevItems])
-      setNewUrl('')
-      setSearchResults([])
-      setSelectedPlace(null)
-      setIsModalOpen(false)
-      setIsSearching(false)
-    } catch (error) {
-      console.error('Error in handlePlaceSelect:', error)
-      setError('Failed to add place. Please try again.')
-      setIsSearching(false)
-    }
-  }
-
-  const handlePlaceSelectForForm = async (place: PlaceSearchResult) => {
-    setIsSearching(true)
-    setError(null)
-    try {
-      const response = await fetch(`/api/places?placeId=${encodeURIComponent(place.placeId)}`)
-      if (!response.ok) throw new Error('Failed to get place details')
-      const placeDetails = await response.json()
-
-      // Generate Google Maps URL for the place
-      const placeUrl = `https://www.google.com/maps/place/?q=place_id:${place.placeId}`
-
-      // Create a draft item instead of creating immediately
-      const draftItem: UrlListItem = {
-        id: 'new-item-' + Date.now(), // Temporary ID for new items
-        url: placeUrl,
-        place: {
-          placeId: place.placeId,
-          name: place.name,
-          address: place.address,
-          lat: place.lat,
-          lng: place.lng,
-          types: place.types || [],
-          rating: place.rating,
-          userRatingsTotal: place.userRatingsTotal,
-          priceLevel: place.priceLevel,
-          website: placeDetails.website,
-          phoneNumber: placeDetails.phoneNumber,
-        },
-        title: place.name,
-        description: place.address,
-        listType,
-        listId,
-        archived: false,
-        imageUrl: placeDetails.photoUrl || '',
-        tags: [],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-
-      setIsCreatingNewItem(true)
-      setEditingItem(draftItem)
-      setSelectedItem(draftItem)
-      setNewUrl('')
-      setSearchQuery('')
-      setSearchResults([])
-      setSelectedPlace(null)
-      setIsModalOpen(false)
-      setIsSearching(false)
-    } catch (error) {
-      console.error('Error in handlePlaceSelectForForm:', error)
-      setError('Failed to add place. Please try again.')
-      setIsSearching(false)
-    }
-  }
-
-  const handleMovieSelectForForm = async (movie: MovieSearchResult) => {
-    setIsSearching(true)
-    setError(null)
-    try {
-      const response = await fetch(`/api/movies?imdbId=${encodeURIComponent(movie.imdbId)}`)
-      if (!response.ok) throw new Error('Failed to get movie details')
-      const movieDetails = await response.json()
-
-      // Find or create "movie" tag
-      let movieTag = tags.find(t => t.name.toLowerCase() === 'movie')
-      if (!movieTag) {
-        try {
-          movieTag = await handleCreateTag('movie')
-        } catch (error) {
-          console.error('Error creating movie tag:', error)
-          // Continue without the tag if creation fails
-        }
-      }
-
-      // Create a draft item instead of creating immediately
-      const draftItem: UrlListItem = {
-        id: 'new-item-' + Date.now(), // Temporary ID for new items
-        url: movieDetails.imdbUrl,
-        title: movieDetails.title,
-        description: movieDetails.plot || (movieDetails.year ? `${movieDetails.year}` : undefined),
-        listType,
-        listId,
-        archived: false,
-        tags: movieTag ? [movieTag] : [],
-        imageUrl: movieDetails.poster || '',
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      }
-
-      setIsCreatingNewItem(true)
-      setEditingItem(draftItem)
-      setSelectedItem(draftItem)
-      setNewUrl('')
-      setSearchQuery('')
-      setMovieSearchResults([])
-      setSelectedMovie(null)
-      setIsModalOpen(false)
-      setIsSearching(false)
-    } catch (error) {
-      console.error('Error in handleMovieSelectForForm:', error)
-      setError('Failed to add movie. Please try again.')
-      setIsSearching(false)
-    }
   }
 
   // Sort items by newest first (most recently added at the top)
@@ -876,11 +474,11 @@ export function UrlList({ listType, listId }: UrlListProps) {
               layout
               transition={layoutTransition}
               className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
-              layoutId={isCreatingNewItem ? 'new-item' : `card-${selectedItem.id}`}
+              layoutId={`card-${selectedItem.id}`}
               style={{ width: '100%', maxWidth: '56rem', height: '90dvh', originX: 0.5, originY: 0.5 }}
               onClick={(e) => e.stopPropagation()}
             >
-              {editingItem && (editingItem.id === selectedItem.id || isCreatingNewItem) ? (
+              {editingItem && editingItem.id === selectedItem.id ? (
                 <div className="flex flex-col h-full">
                   <div className="flex-1 overflow-y-auto p-4 space-y-4">
                     <div>
@@ -1112,172 +710,17 @@ export function UrlList({ listType, listId }: UrlListProps) {
         )}
       </AnimatePresence>
 
-      {/* Add Item Modal */}
+      {/* Add flow: search or paste, then confirm */}
       <AnimatePresence>
         {isModalOpen && (
-          <>
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-              onClick={() => setIsModalOpen(false)}
-              className="fixed inset-0 z-40 bg-black/50"
-            />
-
-            {/* Modal */}
-            <motion.div
-              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -20 }}
-              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -20 }}
-              transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-              className="fixed left-4 right-4 top-1/4 z-50 max-h-[80dvh] w-[calc(100%-2rem)] overflow-visible rounded-3xl bg-surface p-4 shadow-pop lg:left-1/2 lg:max-w-md lg:-translate-x-1/2"
-              style={{ maxWidth: '28rem' }}
-            >
-              <form onSubmit={addItem} className="flex flex-col gap-4 relative">
-                <div className="flex gap-2">
-                  <div className="flex-1 relative">
-                    <input
-                      type={inputType === 'url' ? 'url' : 'text'}
-                      value={newUrl}
-                      onChange={handleSearchInputChange}
-                      placeholder={
-                        inputType === 'url' ? 'Add a URL...' :
-                        inputType === 'place' ? 'Search for a place...' :
-                        'Search for a movie...'
-                      }
-                      className="field"
-                      autoFocus
-                      disabled={isLoading || isSearching}
-                    />
-                    {isSearching && (
-                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                        <div className="size-5 animate-spin rounded-full border-2 border-line border-t-hue" />
-                      </div>
-                    )}
-                    {inputType === 'place' && newUrl.length < 4 && newUrl.length > 0 && (
-                      <div className="absolute z-[60] mt-1 w-full rounded-2xl border border-line bg-surface p-3 text-sm text-ink-soft shadow-soft">
-                        Keep typing, at least 4 letters to search
-                      </div>
-                    )}
-                    {inputType === 'movie' && newUrl.length < 3 && newUrl.length > 0 && (
-                      <div className="absolute z-[60] mt-1 w-full rounded-2xl border border-line bg-surface p-3 text-sm text-ink-soft shadow-soft">
-                        Keep typing, at least 3 letters to search
-                      </div>
-                    )}
-                    {inputType === 'place' && searchResults.length > 0 && (
-                      <div className="absolute top-full z-[60] mt-1 max-h-60 w-full overflow-y-auto rounded-2xl border border-line bg-surface shadow-soft">
-                        {searchResults.map((place) => (
-                          <button
-                            key={place.placeId}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPlace(place)
-                              handlePlaceSelectForForm(place)
-                            }}
-                            className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
-                          >
-                            <MapPin className="size-4 flex-shrink-0 text-hue" />
-                            <div>
-                              <div className="font-medium text-ink">{place.name}</div>
-                              <div className="truncate text-sm text-ink-faint">{place.address}</div>
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {inputType === 'movie' && movieSearchResults.length > 0 && (
-                      <div className="absolute top-full z-[60] mt-1 max-h-80 w-full overflow-y-auto rounded-2xl border border-line bg-surface shadow-soft">
-                        {movieSearchResults.map((movie) => (
-                          <button
-                            key={movie.imdbId}
-                            type="button"
-                            onClick={() => {
-                              setSelectedMovie(movie)
-                              handleMovieSelectForForm(movie)
-                            }}
-                            className="flex w-full items-center gap-2 px-4 py-2 text-left hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
-                          >
-                            {movie.poster ? (
-                              <img
-                                src={movie.poster}
-                                alt={movie.title}
-                                className="w-10 h-14 object-cover rounded flex-shrink-0"
-                              />
-                            ) : (
-                              <Film className="size-4 flex-shrink-0 text-hue" />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate font-medium text-ink">{movie.title}</div>
-                              {movie.year && (
-                                <div className="text-sm text-ink-faint">{movie.year}</div>
-                              )}
-                            </div>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  {inputType === 'place' ? (
-                    <button
-                      type="button"
-                      onClick={handlePlaceSearch}
-                      disabled={isLoading || isSearching || newUrl.length < 4}
-                      className="btn-primary shrink-0 disabled:opacity-50"
-                    >
-                      {isSearching ? (
-                        <div className="size-4 animate-spin rounded-full border-2 border-on-hue/60 border-t-on-hue" />
-                      ) : (
-                        <Search className="w-5 h-5" />
-                      )}
-                    </button>
-                  ) : inputType === 'movie' ? (
-                    <button
-                      type="button"
-                      onClick={handleMovieSearch}
-                      disabled={isLoading || isSearching || newUrl.length < 3}
-                      className="btn-primary shrink-0 disabled:opacity-50"
-                    >
-                      {isSearching ? (
-                        <div className="size-4 animate-spin rounded-full border-2 border-on-hue/60 border-t-on-hue" />
-                      ) : (
-                        <Search className="w-5 h-5" />
-                      )}
-                    </button>
-                  ) : (
-                    <button
-                      type="submit"
-                      disabled={isLoading || !newUrl.trim()}
-                      className="btn-primary shrink-0 disabled:opacity-50"
-                    >
-                      {isLoading ? (
-                        <div className="size-4 animate-spin rounded-full border-2 border-on-hue/60 border-t-on-hue" />
-                      ) : (
-                        'Add'
-                      )}
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2 justify-between">
-                  <InputTypeSelector className="grow" value={inputType} onChange={setInputType} />
-                  <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    aria-label="Close"
-                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
-                  >
-                    <X className="size-5" />
-                  </button>
-                </div>
-                {error && (
-                  <div className="text-sm font-medium text-red-600">
-                    {error}
-                  </div>
-                )}
-              </form>
-            </motion.div>
-          </>
+          <AddItemSheet
+            listType={listType}
+            listId={listId}
+            tags={tags}
+            onCreateTag={handleCreateTag}
+            onCreated={async () => setItems(await getUrlItems(listType, listId))}
+            onClose={() => setIsModalOpen(false)}
+          />
         )}
       </AnimatePresence>
       </div>

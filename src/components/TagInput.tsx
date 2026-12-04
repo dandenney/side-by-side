@@ -1,8 +1,7 @@
 'use client'
 
-import { useState, useRef, useEffect } from 'react'
-import { Tag as TagIcon, X, Check } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useState } from 'react'
+import { Check, Plus } from 'lucide-react'
 import { Tag } from '@/types/url-list'
 
 type TagInputProps = {
@@ -16,138 +15,125 @@ type TagInputProps = {
   placeholder?: string
 }
 
-export default function TagInput({ 
-  existingTags, 
+/**
+ * Every tag is a chip you tap to toggle; the last chip turns into a small
+ * field for making a new one. Nothing opens over the rest of the form.
+ */
+export default function TagInput({
+  existingTags,
   selectedTags = [],
-  onTagSelect, 
+  onTagSelect,
   onTagRemove,
   onCreateTag,
   listType,
   listId,
-  placeholder = 'Add tag...' 
+  placeholder = 'New tag',
 }: TagInputProps) {
-  const [isOpen, setIsOpen] = useState(false)
-  const [inputValue, setInputValue] = useState('')
-  const inputRef = useRef<HTMLInputElement>(null)
+  const [isAdding, setIsAdding] = useState(false)
+  const [name, setName] = useState('')
+  const [isCreating, setIsCreating] = useState(false)
 
-  // Filter existing tags based on input
-  const filteredTags = existingTags.filter(tag => 
-    tag.name.toLowerCase().includes(inputValue.toLowerCase()) &&
-    !selectedTags.some(selected => selected.id === tag.id)
-  )
+  const isSelected = (tag: Tag) => selectedTags.some((t) => t.id === tag.id)
 
-  // Handle tag selection
-  const handleSelectTag = (tag: Tag) => {
-    onTagSelect(tag)
-    setInputValue('')
-    setIsOpen(false)
+  // Known tags, plus any selected tag the list hasn't caught up with yet
+  const allTags = [
+    ...existingTags,
+    ...selectedTags.filter((t) => !existingTags.some((e) => e.id === t.id)),
+  ].sort((a, b) => a.name.localeCompare(b.name))
+
+  const stopAdding = () => {
+    setIsAdding(false)
+    setName('')
   }
 
-  // Handle creating new tag
-  const handleCreateTag = async () => {
-    if (inputValue.trim()) {
-      if (onCreateTag) {
-        try {
-          const newTag = await onCreateTag(inputValue.trim())
-          onTagSelect(newTag)
-        } catch (error) {
-          console.error('Error creating tag:', error)
-        }
-      } else {
-        const newTag: Tag = {
-          id: crypto.randomUUID(),
-          name: inputValue.trim(),
-          listId,
-          listType,
-          createdAt: new Date()
-        }
-        onTagSelect(newTag)
-      }
-      setInputValue('')
-      setIsOpen(false)
+  const commit = async () => {
+    const trimmed = name.trim()
+    if (!trimmed) {
+      stopAdding()
+      return
+    }
+    if (isCreating) return
+
+    // Typing a tag that already exists just selects it
+    const match = allTags.find((t) => t.name.toLowerCase() === trimmed.toLowerCase())
+    if (match) {
+      if (!isSelected(match)) onTagSelect(match)
+      stopAdding()
+      return
+    }
+
+    setIsCreating(true)
+    try {
+      const created = onCreateTag
+        ? await onCreateTag(trimmed)
+        : { id: crypto.randomUUID(), name: trimmed, listId, listType, createdAt: new Date() }
+      onTagSelect(created)
+      stopAdding()
+    } catch (error) {
+      console.error('Error creating tag:', error)
+    } finally {
+      setIsCreating(false)
     }
   }
-
-  // Focus input when opened
-  useEffect(() => {
-    if (isOpen && inputRef.current) {
-      inputRef.current.focus()
-    }
-  }, [isOpen])
 
   return (
-    <div className="space-y-2">
-      {/* Selected Tags */}
-      {selectedTags.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {selectedTags.map(tag => (
-            <div
-              key={tag.id}
-              className="flex items-center gap-1 rounded-full bg-tint py-1 pl-2.5 pr-1.5 text-sm font-medium text-tint-ink"
-            >
-              <span>{tag.name}</span>
-              <button
-                onClick={() => onTagRemove(tag.id)}
-                aria-label={`Remove ${tag.name}`}
-                className="flex size-6 items-center justify-center rounded-full text-tint-ink/70 hover:text-tint-ink"
-              >
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          ))}
-        </div>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Tags">
+      {allTags.map((tag) => {
+        const selected = isSelected(tag)
+        return (
+          <button
+            key={tag.id}
+            type="button"
+            aria-pressed={selected}
+            onClick={() => (selected ? onTagRemove(tag.id) : onTagSelect(tag))}
+            className={`flex min-h-[36px] min-w-0 max-w-full items-center gap-1 rounded-full px-3 py-1 text-sm transition-colors duration-150 ${
+              selected
+                ? 'bg-tint pl-2 font-semibold text-tint-ink'
+                : 'border border-line bg-surface font-medium text-ink-soft hover:text-ink'
+            }`}
+          >
+            {selected && <Check className="size-3.5 shrink-0" strokeWidth={2.5} />}
+            <span className="truncate">{tag.name}</span>
+          </button>
+        )
+      })}
+
+      {isAdding ? (
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              commit()
+            } else if (e.key === 'Escape') {
+              // Cancel the new tag, not the dialog around it
+              e.stopPropagation()
+              stopAdding()
+            }
+          }}
+          placeholder={placeholder}
+          aria-label={placeholder}
+          enterKeyHint="done"
+          autoCapitalize="words"
+          autoComplete="off"
+          maxLength={40}
+          disabled={isCreating}
+          autoFocus
+          className="h-9 w-36 rounded-full border border-line bg-surface px-3 text-base text-ink placeholder:text-ink-faint focus:border-transparent focus:outline-none focus:ring-2 focus:ring-hue-strong"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setIsAdding(true)}
+          className="flex min-h-[36px] items-center gap-1 rounded-full border border-dashed border-line py-1 pl-2 pr-3 text-sm font-medium text-ink-faint hover:text-ink-soft"
+        >
+          <Plus className="size-3.5" />
+          {placeholder}
+        </button>
       )}
-
-      {/* Tag Input */}
-      <div className="relative">
-        <div className="flex items-center gap-2">
-          <TagIcon className="size-4 text-ink-faint" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onFocus={() => setIsOpen(true)}
-            placeholder={placeholder}
-            className="flex-1 border-none bg-transparent text-base text-ink outline-none placeholder:text-ink-faint"
-          />
-        </div>
-
-        <AnimatePresence>
-          {isOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 10 }}
-              className="absolute z-10 mt-2 max-h-60 w-full overflow-y-auto rounded-2xl border border-line bg-surface shadow-soft"
-            >
-              <div className="p-2">
-                {filteredTags.length > 0 ? (
-                  filteredTags.map(tag => (
-                    <div
-                      key={tag.id}
-                      onClick={() => handleSelectTag(tag)}
-                      className="flex cursor-pointer items-center justify-between rounded-2xl p-3 hover:bg-surface-2"
-                    >
-                      <span className="text-base text-ink">{tag.name}</span>
-                      <Check className="size-4 text-hue" />
-                    </div>
-                  ))
-                ) : (
-                  <div
-                    onClick={handleCreateTag}
-                    className="cursor-pointer rounded-2xl p-3 hover:bg-surface-2"
-                  >
-                    <span className="text-base text-ink-soft">
-                      Create &ldquo;{inputValue}&rdquo;
-                    </span>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
     </div>
   )
-} 
+}
