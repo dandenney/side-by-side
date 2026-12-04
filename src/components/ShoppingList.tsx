@@ -2,11 +2,12 @@
 
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { GroceryItem, Store, STORES } from '@/types/grocery'
-import { Plus, Trash2, Edit2, X, Check, ShoppingBasket, MoreVertical } from 'lucide-react'
+import { Plus, Trash2, Edit2, Check, ShoppingBasket, MoreVertical } from 'lucide-react'
 import { motion, AnimatePresence, useAnimate, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { useAuth } from '@/contexts/AuthContext'
 import AnimatedStoreSelector from './AnimatedStoreSelector'
+import { AddGrocerySheet } from './AddGrocerySheet'
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 import {
   getGroceryItems,
@@ -22,13 +23,11 @@ import { logComponentError } from '@/lib/logger'
 export function ShoppingList() {
   const [items, setItems] = useState<GroceryItem[]>([])
   const [archivedItems, setArchivedItems] = useState<ArchivedGroceryItem[]>([])
-  const [newItem, setNewItem] = useState('')
   const [editingItem, setEditingItem] = useState<GroceryItem | null>(null)
   const [editText, setEditText] = useState('')
   const [editStore, setEditStore] = useState<Store>('Publix')
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [showEditControls, setShowEditControls] = useState<string | null>(null)
-  const [selectedStore, setSelectedStore] = useState<Store>('Publix')
   const [loading, setLoading] = useState(true)
 
   const { user } = useAuth()
@@ -82,22 +81,15 @@ export function ShoppingList() {
     }
   }
 
-  const addItem = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!newItem.trim() || !user) return
-
+  // Throws on failure so the add sheet can say so
+  const addItem = async (name: string, store: Store) => {
+    if (!user) return
     try {
-      const newItemData = await createGroceryItem({
-        name: newItem.trim(),
-        store: selectedStore,
-        checked: false
-      })
-
-      setItems(prev => [...prev, newItemData])
-      setNewItem('')
-      setIsModalOpen(false)
+      const created = await createGroceryItem({ name, store, checked: false })
+      setItems(prev => [...prev, created])
     } catch (error) {
       logComponentError('Failed to add grocery item', 'ShoppingList', error as Error)
+      throw error
     }
   }
 
@@ -372,59 +364,15 @@ export function ShoppingList() {
           <Plus className="size-6" />
         </motion.button>
 
-        {/* Add Item Modal */}
+        {/* Add sheet: stays open for several items, suggests past buys */}
         <AnimatePresence>
           {isModalOpen && (
-            <>
-              {/* Backdrop */}
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                onClick={() => setIsModalOpen(false)}
-                className="fixed inset-0 z-40 bg-black/50"
-              />
-
-              {/* Modal */}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95, y: -20 }}
-                animate={{ opacity: 1, scale: 1, y: 0 }}
-                exit={{ opacity: 0, scale: 0.95, y: -20 }}
-                className="fixed left-4 right-4 top-1/4 z-50 mx-auto max-h-[80dvh] max-w-md overflow-y-auto rounded-3xl bg-surface p-4 shadow-pop"
-              >
-                <form onSubmit={addItem} className="flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newItem}
-                      onChange={(e) => setNewItem(e.target.value)}
-                      placeholder="What are we out of?"
-                      className="field flex-1"
-                      autoFocus
-                    />
-                    <button type="submit" className="btn-primary shrink-0">
-                      Add
-                    </button>
-                  </div>
-                  <div className="flex justify-between gap-2" onClick={(e) => e.stopPropagation()}>
-                    <AnimatedStoreSelector
-                      className="grow"
-                      value={selectedStore}
-                      onChange={setSelectedStore}
-                      storeOptions={storeOptions}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setIsModalOpen(false)}
-                      aria-label="Close"
-                      className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
-                    >
-                      <X className="size-5" />
-                    </button>
-                  </div>
-                </form>
-              </motion.div>
-            </>
+            <AddGrocerySheet
+              items={items}
+              history={archivedItems}
+              onAdd={addItem}
+              onClose={() => setIsModalOpen(false)}
+            />
           )}
         </AnimatePresence>
       </div>
