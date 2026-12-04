@@ -60,20 +60,23 @@ export async function GET(request: NextRequest) {
 
     const html = await response.text()
 
+    const meta = readMetaTags(html)
+
     // Extract title
     const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i)
-    const ogTitleMatch = html.match(/<meta[^>]*property="og:title"[^>]*content="([^"]*)"[^>]*>/i)
-    const title = decodeEntities(ogTitleMatch?.[1] || titleMatch?.[1] || 'Untitled')
+    const title = decodeEntities(
+      meta['og:title'] || meta['twitter:title'] || titleMatch?.[1]?.trim() || 'Untitled'
+    )
 
     // Extract description
-    const ogDescMatch = html.match(/<meta[^>]*property="og:description"[^>]*content="([^"]*)"[^>]*>/i)
-    const metaDescMatch = html.match(/<meta[^>]*name="description"[^>]*content="([^"]*)"[^>]*>/i)
-    const description = decodeEntities(ogDescMatch?.[1] || metaDescMatch?.[1] || '')
+    const description = decodeEntities(
+      meta['og:description'] || meta['twitter:description'] || meta['description'] || ''
+    )
 
     // Extract image
-    const ogImageMatch = html.match(/<meta[^>]*property="og:image"[^>]*content="([^"]*)"[^>]*>/i)
-    const twitterImageMatch = html.match(/<meta[^>]*name="twitter:image"[^>]*content="([^"]*)"[^>]*>/i)
-    let image = ogImageMatch?.[1] || twitterImageMatch?.[1] || ''
+    let image = decodeEntities(
+      meta['og:image'] || meta['og:image:secure_url'] || meta['twitter:image'] || ''
+    )
 
     // Convert relative image URLs to absolute
     if (image && !image.startsWith('http')) {
@@ -110,6 +113,24 @@ export async function GET(request: NextRequest) {
       }
     })
   }
+}
+
+// Reads every <meta> tag into { 'og:title': '…' }, whichever of
+// property/name it uses, whatever order its attributes come in, and whether
+// it quotes with " or '. First occurrence wins.
+function readMetaTags(html: string): Record<string, string> {
+  const tags: Record<string, string> = {}
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const attrs: Record<string, string> = {}
+    const attrPattern = /([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
+    let m: RegExpExecArray | null
+    while ((m = attrPattern.exec(tag))) {
+      attrs[m[1].toLowerCase()] = m[2] ?? m[3] ?? ''
+    }
+    const key = (attrs.property || attrs.name || '').toLowerCase()
+    if (key && attrs.content && !(key in tags)) tags[key] = attrs.content
+  }
+  return tags
 }
 
 // Helper function to decode HTML entities
@@ -217,7 +238,16 @@ function decodeEntities(encodedString: string) {
     '&diams;': '♦'
   }
 
-  return encodedString.replace(/&[^;]+;/g, match => entities[match] || match)
+  return encodedString
+    .replace(/&#(x[\da-f]+|\d+);/gi, (match, code: string) => {
+      const point = code[0].toLowerCase() === 'x' ? parseInt(code.slice(1), 16) : parseInt(code, 10)
+      try {
+        return String.fromCodePoint(point)
+      } catch {
+        return match
+      }
+    })
+    .replace(/&[a-z]+;/gi, match => entities[match] || match)
 }
 
 // Handle OPTIONS requests for CORS

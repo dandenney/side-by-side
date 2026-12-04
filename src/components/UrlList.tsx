@@ -9,22 +9,12 @@ import Image from 'next/image'
 import TagInput from './TagInput'
 import { getUrlItems, updateUrlItem, deleteUrlItem, archiveUrlItem } from '@/lib/supabase/url-items'
 import { getTags, createTag, deleteTag, addTagToItem, removeTagFromItem, getItemTags } from '@/lib/supabase/tags'
-import { ImageIcon } from 'lucide-react'
 import { AddItemSheet } from './AddItemSheet'
 import { StarRating } from "@/components/ui/star-rating"
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 import { DevDataToggle, readDataMode } from './DevDataToggle'
-import { itemTitle } from '@/lib/url-item-title'
+import { itemTitle, linkHost } from '@/lib/url-item-title'
 import type { DataMode } from './__fixtures__/url-list'
-
-/** "imdb.com" from a full URL, for button labels */
-function linkHost(url: string) {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return 'link'
-  }
-}
 
 type UrlListProps = {
   listType: 'local' | 'shared'
@@ -141,6 +131,24 @@ export function UrlList({ listType, listId }: UrlListProps) {
     setEditingItem(null)
     setConfirmingDelete(false)
   }
+
+  // Escape backs out one level: edit form first, then the detail view.
+  // The add sheet handles its own Escape.
+  const isDetailOpen = selectedItem !== null
+  const isEditing = editingItem !== null
+  useEffect(() => {
+    if (!isDetailOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (isEditing) setEditingItem(null)
+      else {
+        setSelectedItem(null)
+        setConfirmingDelete(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isDetailOpen, isEditing])
 
   const startEdit = async (e: React.MouseEvent, item: UrlListItem) => {
     e.stopPropagation()
@@ -416,6 +424,10 @@ export function UrlList({ listType, listId }: UrlListProps) {
                       >
                         {itemTitle(item)}
                       </motion.h3>
+                      {/* Where a link goes; places are all Google Maps, so skip those */}
+                      {!item.place && linkHost(item.url) && (
+                        <p className="-mt-1 truncate text-xs text-ink-faint">{linkHost(item.url)}</p>
+                      )}
                       <motion.div
                         className="flex flex-wrap gap-1"
                         layoutId={`tags-${item.id}`}
@@ -587,9 +599,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
                             sizes="(max-width: 768px) 100vw, 32rem"
                           />
                         ) : (
-                          <div className="absolute inset-0 flex items-center justify-center text-ink-faint/50">
-                            <ImageIcon className="size-12" />
-                          </div>
+                          <Monogram title={itemTitle(selectedItem)} large />
                         )}
                       </motion.div>
                       <button
@@ -692,7 +702,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
                             className="btn-primary w-full text-sm"
                           >
                             <Link className="size-4 shrink-0" />
-                            <span className="truncate">Open {linkHost(selectedItem.url)}</span>
+                            <span className="truncate">Open {linkHost(selectedItem.url) ?? 'link'}</span>
                           </a>
                         )
                       )}
@@ -787,11 +797,7 @@ function CardImage({ src, alt }: { src?: string; alt: string }) {
   useEffect(() => setFailed(false), [src])
 
   if (!src || failed) {
-    return (
-      <div className="absolute inset-0 flex items-center justify-center text-ink-faint/50">
-        <ImageIcon className="size-8" />
-      </div>
-    )
+    return <Monogram title={alt} />
   }
   return (
     <Image
@@ -802,5 +808,24 @@ function CardImage({ src, alt }: { src?: string; alt: string }) {
       className="object-cover ring-1 ring-inset ring-black/10"
       sizes="(max-width: 768px) 50vw, (max-width: 1280px) 25vw, 20vw"
     />
+  )
+}
+
+/**
+ * Stand-in for a missing image: the title's first letter on the section
+ * tint, so an imageless card reads as designed rather than broken.
+ */
+function Monogram({ title, large }: { title: string; large?: boolean }) {
+  const letter = Array.from(title.trim())[0]?.toUpperCase() ?? ''
+  return (
+    <div
+      aria-hidden
+      className={`absolute inset-0 flex items-center justify-center bg-tint font-display font-bold text-tint-ink ${
+        large ? 'text-7xl' : 'text-5xl'
+      }`}
+    >
+      {/* opacity, not a /40 color: the tokens are CSS variables */}
+      <span className="opacity-30">{letter}</span>
+    </div>
   )
 }

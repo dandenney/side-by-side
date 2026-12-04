@@ -237,7 +237,8 @@ export function AddItemSheet({
     openDraft(
       {
         url,
-        title: page?.title || host,
+        // The reader answers "Untitled" when a page has no title at all
+        title: page?.title && page.title !== 'Untitled' ? page.title : host,
         description: page?.description || '',
         imageUrl: page?.image || '',
         tags: [],
