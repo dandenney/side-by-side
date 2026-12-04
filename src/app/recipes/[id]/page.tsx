@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import {
@@ -278,8 +279,6 @@ function Section({
   )
 }
 
-const EASE_OUT_QUART = [0.25, 1, 0.5, 1] as const
-
 function StageAction({
   recipe,
   saving,
@@ -292,7 +291,7 @@ function StageAction({
   const reduce = useReducedMotion()
   const tried = recipe.status === 'tried'
   const up = recipe.rating === 'up'
-  const fade = { duration: reduce ? 0.15 : 0.2, ease: EASE_OUT_QUART }
+  const fade = { duration: reduce ? DURATION.exit : DURATION.enter, ease: EASE.outQuart }
 
   // The card stays put; its contents crossfade from "rate it" to the result.
   // Rating a recipe happens once per recipe, so the badge earns a small pop.
@@ -313,7 +312,7 @@ function StageAction({
               }`}
               initial={reduce ? false : { scale: 0.8 }}
               animate={{ scale: 1 }}
-              transition={{ type: 'spring', duration: 0.4, bounce: 0.25 }}
+              transition={SPRING.pop}
             >
               {up ? <ThumbsUp className="size-4" /> : <ThumbsDown className="size-4" />}
             </motion.span>

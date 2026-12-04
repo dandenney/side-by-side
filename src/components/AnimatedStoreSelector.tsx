@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { SPRING } from '@/lib/motion'
 import { Store } from '@/types/grocery'
 
 interface AnimatedStoreSelectorProps {
@@ -73,12 +74,7 @@ const AnimatedStoreSelector = ({
             x: activeButtonData.left,
             width: activeButtonData.width
           }}
-          transition={shouldReduceMotion ? { duration: 0 } : {
-            type: "spring",
-            stiffness: 500,
-            damping: 40,
-            mass: 1
-          }}
+          transition={shouldReduceMotion ? { duration: 0 } : SPRING.snappy}
         />
       )}
 

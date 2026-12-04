@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { SPRING } from '@/lib/motion'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Search, UtensilsCrossed, ChefHat, Plus } from 'lucide-react'
@@ -73,7 +74,7 @@ export default function RecipesPage() {
               {stage === key && (
                 <motion.span
                   layoutId="recipe-stage-pill"
-                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                  transition={reduceMotion ? { duration: 0 } : SPRING.snappy}
                   className="absolute inset-0 rounded-full bg-tint"
                   aria-hidden
                 />

@@ -16,11 +16,15 @@ self-contained: hand it to any agent, or say `improve-animations execute <plan>`
 edit `src/components/UrlList.tsx`; running them in sequence (not in parallel) avoids
 merge conflicts. 002 is independent and could run at any point.
 
-## Not planned (from the same audit)
+## Follow-ups (from the same audit) — DONE
 
-- Grocery check-off pulse `scale: [1, 1.25, 1]` keyframes (`ShoppingList.tsx:280`):
-  not interruptible and large for a tens-per-trip action. LOW.
-- Motion values are hand-typed per file (quart curve ×2, springs 500/38, 500/40,
-  400/30, 300/30): consolidate into `src/lib/motion.ts`. LOW.
-- Upcoming date picker (`UpcomingList.tsx:674`) appears instantly over an animated
-  dialog: add a 200ms fade + `scale 0.97 → 1`. Missed opportunity.
+Implemented directly, without separate plans:
+
+- Grocery check-off pulse: `CheckCircle` in `src/components/ShoppingList.tsx` pulses
+  to 1.12 and springs back as two retargetable animations, replacing the fixed
+  `[1, 1.25, 1]` keyframes.
+- Motion tokens: `src/lib/motion.ts` (`EASE`, `DURATION`, `SPRING`) replaces the
+  hand-typed curves and springs; 500/40 and 400/30 merged into `SPRING.snappy`
+  (500/38). Tailwind gained a matching `ease-drawer`.
+- Upcoming date picker (`UpcomingList.tsx`): fades in with `scale 0.97 → 1` over
+  200ms, exits in 150ms.

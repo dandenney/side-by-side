@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { UpcomingItem, UpcomingItemForm } from '@/types/upcoming'
 import { Plus, Trash2, Edit2, X, Link, Calendar as CalendarIcon, MapPin } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { DURATION, EASE } from '@/lib/motion'
 import { getUpcomingEvents, createUpcomingEvent, updateUpcomingEvent, deleteUpcomingEvent } from '@/services/upcomingEvents'
 import { Calendar } from '@/components/ui/calendar'
 import { DateRange } from 'react-day-picker'
@@ -48,13 +49,11 @@ const initialFormState: UpcomingItemForm = {
   status: 'definitely'
 }
 
-const EASE_OUT_QUART = [0.25, 1, 0.5, 1] as const
-
 // Closing is the system responding, so it's quicker than opening
 const modalContentVariants = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.2, ease: EASE_OUT_QUART } },
-  exit: { opacity: 0, transition: { duration: 0.15, ease: EASE_OUT_QUART } },
+  animate: { opacity: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } },
+  exit: { opacity: 0, transition: { duration: DURATION.exit, ease: EASE.outQuart } },
 }
 
 export default function UpcomingList() {
@@ -398,7 +397,7 @@ export default function UpcomingList() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.15, ease: EASE_OUT_QUART }}
+            transition={{ duration: DURATION.exit, ease: EASE.outQuart }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             onClick={handleCloseModal}
           >
@@ -672,10 +671,24 @@ export default function UpcomingList() {
                     </p>
                   )}
 
-                  {/* Calendar Modal */}
+                  {/* Calendar Modal: fades and settles in over the add-event dialog
+                      instead of popping; centered, so no transform origin */}
+                  <AnimatePresence>
                   {isCalendarOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIsCalendarOpen(false)}>
-                      <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-surface shadow-pop" onClick={(e) => e.stopPropagation()}>
+                    <motion.div
+                      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+                      onClick={() => setIsCalendarOpen(false)}
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
+                      exit={{ opacity: 0, transition: { duration: DURATION.exit, ease: EASE.outQuart } }}
+                    >
+                      <motion.div
+                        className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
+                        onClick={(e) => e.stopPropagation()}
+                        initial={{ opacity: 0, scale: 0.97 }}
+                        animate={{ opacity: 1, scale: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
+                        exit={{ opacity: 0, scale: 0.97, transition: { duration: DURATION.exit, ease: EASE.outQuart } }}
+                      >
                         <div className="border-b border-line-soft p-4">
                           <div className="mb-3 flex items-center justify-between">
                             <h3 className="font-display font-semibold text-ink">Pick a date</h3>
@@ -745,9 +758,10 @@ export default function UpcomingList() {
                             className="w-full [&_thead_tr]:grid [&_thead_tr]:grid-cols-7 [&_tbody_tr]:grid [&_tbody_tr]:grid-cols-7 [&_table]:w-full"
                           />
                         </div>
-                      </div>
-                    </div>
+                      </motion.div>
+                    </motion.div>
                   )}
+                  </AnimatePresence>
                 </div>
 
                 <div>

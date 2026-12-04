@@ -2,10 +2,7 @@
 
 import { useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
-
-// iOS-sheet curve: fast start, long settle. Matches the `ease-drawer` token.
-const EASE_DRAWER = [0.32, 0.72, 0, 1] as const
-const EASE_OUT_QUART = [0.25, 1, 0.5, 1] as const
+import { DURATION, EASE } from '@/lib/motion'
 
 /**
  * Bottom sheet on phones, centered dialog from md up. The sheet rises from
@@ -31,19 +28,19 @@ export function SheetDialog({
   const panel = reduce
     ? {
         initial: { opacity: 0 },
-        animate: { opacity: 1, transition: { duration: 0.15 } },
-        exit: { opacity: 0, transition: { duration: 0.15 } },
+        animate: { opacity: 1, transition: { duration: DURATION.exit } },
+        exit: { opacity: 0, transition: { duration: DURATION.exit } },
       }
     : isWide
       ? {
           initial: { opacity: 0, scale: 0.96 },
-          animate: { opacity: 1, scale: 1, transition: { duration: 0.2, ease: EASE_OUT_QUART } },
-          exit: { opacity: 0, scale: 0.96, transition: { duration: 0.15, ease: EASE_OUT_QUART } },
+          animate: { opacity: 1, scale: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } },
+          exit: { opacity: 0, scale: 0.96, transition: { duration: DURATION.exit, ease: EASE.outQuart } },
         }
       : {
           initial: { y: '100%' },
-          animate: { y: 0, transition: { duration: 0.4, ease: EASE_DRAWER } },
-          exit: { y: '100%', transition: { duration: 0.3, ease: EASE_DRAWER } },
+          animate: { y: 0, transition: { duration: DURATION.sheetIn, ease: EASE.drawer } },
+          exit: { y: '100%', transition: { duration: DURATION.sheetOut, ease: EASE.drawer } },
         }
 
   return (
@@ -51,8 +48,8 @@ export function SheetDialog({
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 md:items-center md:p-4"
       onClick={onClose}
       initial={{ opacity: 0 }}
-      animate={{ opacity: 1, transition: { duration: 0.2, ease: EASE_OUT_QUART } }}
-      exit={{ opacity: 0, transition: { duration: 0.2, ease: EASE_OUT_QUART } }}
+      animate={{ opacity: 1, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
+      exit={{ opacity: 0, transition: { duration: DURATION.enter, ease: EASE.outQuart } }}
     >
       <motion.div
         role="dialog"

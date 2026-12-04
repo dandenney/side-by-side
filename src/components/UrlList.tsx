@@ -4,6 +4,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react'
 import { UrlListItem, Tag } from '@/types/url-list'
 import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, StickyNote, Archive, Search, Calendar, MapPin, Phone, Film } from 'lucide-react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { DURATION, EASE, SPRING } from '@/lib/motion'
 import Image from 'next/image'
 import TagInput from './TagInput'
 import { createUrlItem, getUrlItems, updateUrlItem, deleteUrlItem, archiveUrlItem } from '@/lib/supabase/url-items'
@@ -131,19 +132,14 @@ export function UrlList({ listType, listId }: UrlListProps) {
     },
     tap: shouldReduceMotion ? {} : {
       scale: 0.97,
-      transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
+      transition: { duration: DURATION.press, ease: EASE.outQuart },
     },
   }
 
   // Shared layout transition for card-to-modal animation
   const layoutTransition = shouldReduceMotion
     ? { duration: 0 }
-    : {
-        type: "spring",
-        stiffness: 300,
-        damping: 30,
-        mass: 1,
-      }
+    : SPRING.layout
 
   const fetchMetaData = async (url: string) => {
     try {

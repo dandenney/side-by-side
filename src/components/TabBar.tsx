@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
+import { SPRING } from '@/lib/motion'
 import {
   BellElectric,
   ShoppingBasket,
@@ -57,7 +58,7 @@ export default function TabBar() {
                     transition={
                       shouldReduceMotion
                         ? { duration: 0 }
-                        : { type: 'spring', stiffness: 500, damping: 38 }
+                        : SPRING.snappy
                     }
                     className="absolute inset-x-1 inset-y-1 rounded-2xl bg-tint md:inset-0 md:rounded-full"
                     aria-hidden

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { SPRING } from '@/lib/motion'
 import { useRouter } from 'next/navigation'
 import { Flag, Map, Plus, Target } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
@@ -121,7 +122,7 @@ export default function GolfPage() {
               {view === key && (
                 <motion.span
                   layoutId="golf-view-pill"
-                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 500, damping: 38 }}
+                  transition={reduceMotion ? { duration: 0 } : SPRING.snappy}
                   className="absolute inset-0 rounded-full bg-tint"
                   aria-hidden
                 />

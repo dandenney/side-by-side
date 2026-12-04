@@ -1,9 +1,10 @@
 'use client'
 
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { GroceryItem, Store, STORES } from '@/types/grocery'
 import { Plus, Trash2, Edit2, X, Check, ShoppingBasket, MoreVertical } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useAnimate, useReducedMotion } from 'framer-motion'
+import { DURATION, EASE, SPRING } from '@/lib/motion'
 import { useAuth } from '@/contexts/AuthContext'
 import AnimatedStoreSelector from './AnimatedStoreSelector'
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
@@ -276,17 +277,7 @@ export function ShoppingList() {
                                 style={{ touchAction: 'manipulation' }}
                                 aria-pressed={item.checked}
                               >
-                                <motion.span
-                                  animate={item.checked ? { scale: [1, 1.25, 1] } : { scale: 1 }}
-                                  transition={{ duration: 0.25, ease: 'easeOut' }}
-                                  className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
-                                    item.checked
-                                      ? 'border-hue-strong bg-hue-strong'
-                                      : 'border-line bg-transparent'
-                                  }`}
-                                >
-                                  {item.checked && <Check className="size-4 text-on-hue" strokeWidth={3} />}
-                                </motion.span>
+                                <CheckCircle checked={item.checked} />
                                 <span
                                   className={`text-[15px] transition-colors duration-150 ${
                                     item.checked ? 'text-ink-faint line-through' : 'font-medium text-ink'
@@ -302,7 +293,7 @@ export function ShoppingList() {
                                     initial={{ opacity: 0, scale: 0.8 }}
                                     animate={{ opacity: 1, scale: 1 }}
                                     exit={{ opacity: 0, scale: 0.8 }}
-                                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
+                                    transition={SPRING.snappy}
                                     className="flex gap-1"
                                   >
                                     <motion.button
@@ -357,7 +348,7 @@ export function ShoppingList() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
+              transition={{ duration: DURATION.enter, ease: EASE.outQuart }}
               onClick={archiveChecked}
               className="btn-primary fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 md:bottom-8"
             >
@@ -434,5 +425,45 @@ export function ShoppingList() {
         </AnimatePresence>
       </div>
     </FeatureErrorBoundary>
+  )
+}
+
+/**
+ * The check-off circle. Checking pulses it to 1.12 and springs it back; the
+ * pulse is two retargetable animations, not a fixed keyframe run, so tapping
+ * check/uncheck quickly picks up from the current scale instead of
+ * restarting from zero. No pulse on first render or with reduced motion.
+ */
+function CheckCircle({ checked }: { checked: boolean }) {
+  const [scope, animate] = useAnimate<HTMLSpanElement>()
+  const reduce = useReducedMotion()
+  const mounted = useRef(false)
+  const run = useRef(0)
+
+  useEffect(() => {
+    if (!mounted.current) {
+      mounted.current = true
+      return
+    }
+    if (reduce || !scope.current) return
+    const id = ++run.current
+    if (checked) {
+      animate(scope.current, { scale: 1.12 }, { duration: 0.1, ease: EASE.outQuart }).then(() => {
+        if (run.current === id && scope.current) animate(scope.current, { scale: 1 }, SPRING.pop)
+      })
+    } else {
+      animate(scope.current, { scale: 1 }, SPRING.snappy)
+    }
+  }, [checked, reduce, animate, scope])
+
+  return (
+    <span
+      ref={scope}
+      className={`flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors duration-150 ${
+        checked ? 'border-hue-strong bg-hue-strong' : 'border-line bg-transparent'
+      }`}
+    >
+      {checked && <Check className="size-4 text-on-hue" strokeWidth={3} />}
+    </span>
   )
 }

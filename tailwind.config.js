@@ -100,7 +100,8 @@ module.exports = {
   		},
   		transitionTimingFunction: {
   			'out-quart': 'cubic-bezier(0.25, 1, 0.5, 1)',
-  			'out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)'
+  			'out-expo': 'cubic-bezier(0.16, 1, 0.3, 1)',
+  			drawer: 'cubic-bezier(0.32, 0.72, 0, 1)'
   		},
   		keyframes: {
   			'accordion-down': {
