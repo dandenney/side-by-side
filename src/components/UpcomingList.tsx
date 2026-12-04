@@ -384,7 +384,7 @@ export default function UpcomingList() {
       <motion.button
         onClick={openAddModal}
         whileTap={{ scale: 0.92 }}
-        className="fixed bottom-24 right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
         aria-label="Add new event"
       >
         <Plus className="size-6" />
@@ -405,7 +405,7 @@ export default function UpcomingList() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="mx-auto flex max-h-[90vh] w-full max-w-4xl flex-col rounded-3xl bg-surface shadow-pop"
+              className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col rounded-3xl bg-surface shadow-pop"
               layoutId={`card-${selectedItem.id}`}
               style={{ width: '100%', maxWidth: '56rem' }}
               onClick={(e) => e.stopPropagation()}
@@ -538,7 +538,7 @@ export default function UpcomingList() {
               initial={{ scale: 0.95, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.95, opacity: 0 }}
-              className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-6 shadow-pop"
+              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-6 shadow-pop"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="mb-5 flex items-center justify-between">
@@ -673,7 +673,7 @@ export default function UpcomingList() {
                   {/* Calendar Modal */}
                   {isCalendarOpen && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setIsCalendarOpen(false)}>
-                      <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-surface shadow-pop" onClick={(e) => e.stopPropagation()}>
+                      <div className="flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-3xl bg-surface shadow-pop" onClick={(e) => e.stopPropagation()}>
                         <div className="border-b border-line-soft p-4">
                           <div className="mb-3 flex items-center justify-between">
                             <h3 className="font-display font-semibold text-ink">Pick a date</h3>

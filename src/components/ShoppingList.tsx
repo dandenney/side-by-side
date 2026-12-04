@@ -359,7 +359,7 @@ export function ShoppingList() {
               exit={{ opacity: 0, y: 16 }}
               transition={{ duration: 0.2, ease: 'easeOut' }}
               onClick={archiveChecked}
-              className="btn-primary fixed bottom-24 left-1/2 z-30 -translate-x-1/2 md:bottom-8"
+              className="btn-primary fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 md:bottom-8"
             >
               <Check className="size-4" strokeWidth={3} />
               Got {checkedCount === 1 ? 'it' : `${checkedCount} things`}
@@ -371,7 +371,7 @@ export function ShoppingList() {
         <motion.button
           onClick={() => setIsModalOpen(true)}
           whileTap={{ scale: 0.92 }}
-          className="fixed bottom-24 right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
           aria-label="Add grocery item"
         >
           <Plus className="size-6" />
@@ -395,7 +395,7 @@ export function ShoppingList() {
                 initial={{ opacity: 0, scale: 0.95, y: -20 }}
                 animate={{ opacity: 1, scale: 1, y: 0 }}
                 exit={{ opacity: 0, scale: 0.95, y: -20 }}
-                className="fixed left-4 right-4 top-1/4 z-50 mx-auto max-h-[80vh] max-w-md overflow-y-auto rounded-3xl bg-surface p-4 shadow-pop"
+                className="fixed left-4 right-4 top-1/4 z-50 mx-auto max-h-[80dvh] max-w-md overflow-y-auto rounded-3xl bg-surface p-4 shadow-pop"
               >
                 <form onSubmit={addItem} className="flex flex-col gap-4" onClick={(e) => e.stopPropagation()}>
                   <div className="flex gap-2">

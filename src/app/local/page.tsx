@@ -51,7 +51,7 @@ export default function LocalList() {
   ] as const
 
   return (
-    <main data-section="local" className="min-h-[100dvh] bg-wash px-4 pb-24">
+    <main data-section="local" className="min-h-[100dvh] bg-wash px-4 pb-32">
       <PageHeader
         title="Local"
         note="Places we want to check out"

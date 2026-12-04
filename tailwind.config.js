@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Gate hover: behind (hover: hover) and (pointer: fine) so taps don't leave sticky hover states
+  future: { hoverOnlyWhenSupported: true },
   darkMode: "media",
   content: [
     './pages/**/*.{ts,tsx}',

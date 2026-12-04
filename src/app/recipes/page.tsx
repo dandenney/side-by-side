@@ -153,7 +153,7 @@ export default function RecipesPage() {
       <Link
         href="/recipes/new"
         aria-label="Add a recipe"
-        className="fixed bottom-24 right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
       >
         <Plus className="size-6" />
       </Link>

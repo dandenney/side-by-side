@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext"
 import Migration from "@/components/Migration"
 import { PageErrorBoundary } from "@/components/ErrorBoundaries"
 import TabBar from "@/components/TabBar"
+import { sectionThemeColor } from "@/lib/sectionViewport"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
 const bricolage = Bricolage_Grotesque({
@@ -21,6 +22,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  // Home is Upcoming; each section layout overrides this with its own wash
+  themeColor: sectionThemeColor("upcoming"),
 }
 
 export default function RootLayout({

@@ -262,6 +262,22 @@
 
   html {
     color-scheme: light dark;
+    /* no gray flash on tap; every control brings its own :active state */
+    -webkit-tap-highlight-color: transparent;
+    /* no font inflation in landscape */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* fire click on touch without waiting to rule out a double-tap zoom */
+  button, a, [role='button'], label, summary {
+    touch-action: manipulation;
+  }
+
+  /* long-press on a control shouldn't select its label or pop the callout */
+  button, [role='button'] {
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 
   body {

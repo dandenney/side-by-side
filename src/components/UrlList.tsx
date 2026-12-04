@@ -784,7 +784,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
         onClick={() => setIsModalOpen(true)}
         whileTap={shouldReduceMotion ? undefined : { scale: 0.92 }}
         aria-label="Add new item"
-        className="fixed bottom-24 right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
+        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
       >
         <Plus className="size-6" />
       </motion.button>
@@ -803,7 +803,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
             <motion.div
               layout
               transition={layoutTransition}
-              className="mx-auto flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
+              className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
               layoutId={isCreatingNewItem ? 'new-item' : `card-${selectedItem.id}`}
               style={{ width: '100%', maxWidth: '56rem', height: '90vh', originX: 0.5, originY: 0.5 }}
               onClick={(e) => e.stopPropagation()}
@@ -1060,7 +1060,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
               animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
               exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.95, y: -20 }}
               transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-              className="fixed left-4 right-4 top-1/4 z-50 max-h-[80vh] w-[calc(100%-2rem)] overflow-visible rounded-3xl bg-surface p-4 shadow-pop lg:left-1/2 lg:max-w-md lg:-translate-x-1/2"
+              className="fixed left-4 right-4 top-1/4 z-50 max-h-[80dvh] w-[calc(100%-2rem)] overflow-visible rounded-3xl bg-surface p-4 shadow-pop lg:left-1/2 lg:max-w-md lg:-translate-x-1/2"
               style={{ maxWidth: '28rem' }}
             >
               <form onSubmit={addItem} className="flex flex-col gap-4 relative">
