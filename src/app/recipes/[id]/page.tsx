@@ -10,6 +10,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   ExternalLink,
+  Check,
   Trash2,
   Pencil,
 } from 'lucide-react'
@@ -22,6 +23,7 @@ import {
 } from '@/lib/supabase/recipes'
 import { Recipe, RecipeRating } from '@/types/recipe'
 import { RecipeImage } from '@/components/RecipeImage'
+import { linkHost } from '@/lib/url-item-title'
 
 export default function RecipeDetailPage() {
   const { user, loading } = useAuth()
@@ -102,7 +104,7 @@ export default function RecipeDetailPage() {
           </div>
           <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
             <div className="card animate-pulse overflow-hidden">
-              <div className="aspect-[4/3] bg-surface-2" />
+              <div className="aspect-square bg-surface-2 sm:aspect-[4/3]" />
               <div className="space-y-4 p-4">
                 <div className="flex h-8 items-center">
                   <div className="h-6 w-3/4 rounded-full bg-surface-2" />
@@ -149,7 +151,7 @@ export default function RecipeDetailPage() {
           <RecipeImage
             src={recipe.imageUrl}
             alt={recipe.title}
-            className="aspect-[4/3]"
+            className="aspect-square sm:aspect-[4/3]"
           />
 
           <div className="space-y-4 p-4">
@@ -158,7 +160,11 @@ export default function RecipeDetailPage() {
                 {recipe.title}
               </h1>
               {recipe.servings && (
-                <p className="mt-1 text-sm text-ink-soft">{recipe.servings}</p>
+                <p className="mt-1 text-sm text-ink-soft">
+                  {/^\d+$/.test(recipe.servings.trim())
+                    ? `Serves ${recipe.servings.trim()}`
+                    : recipe.servings}
+                </p>
               )}
             </div>
 
@@ -180,10 +186,10 @@ export default function RecipeDetailPage() {
                 href={recipe.sourceUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-hue hover:underline"
+                className="btn-quiet w-full text-sm"
               >
-                <ExternalLink className="size-4" />
-                View source
+                <ExternalLink className="size-4 shrink-0" />
+                <span className="truncate">Open on {linkHost(recipe.sourceUrl) ?? 'the web'}</span>
               </a>
             )}
           </div>
@@ -197,14 +203,7 @@ export default function RecipeDetailPage() {
         {/* Ingredients */}
         {recipe.ingredients.length > 0 && (
           <Section title="Ingredients">
-            <ul className="space-y-1.5">
-              {recipe.ingredients.map((line, i) => (
-                <li key={i} className="flex gap-2 text-[15px] text-ink">
-                  <span className="text-hue/60">•</span>
-                  <span>{line}</span>
-                </li>
-              ))}
-            </ul>
+            <IngredientChecklist key={recipe.id} lines={recipe.ingredients} />
           </Section>
         )}
 
@@ -259,6 +258,49 @@ function BackLink() {
       <ArrowLeft className="size-4" />
       All recipes
     </Link>
+  )
+}
+
+/**
+ * Tap an ingredient to tick it off while shopping the pantry or cooking.
+ * Ticks live only for this visit: nothing is saved.
+ */
+function IngredientChecklist({ lines }: { lines: string[] }) {
+  const [done, setDone] = useState<ReadonlySet<number>>(new Set())
+  const toggle = (i: number) =>
+    setDone((prev) => {
+      const next = new Set(prev)
+      if (next.has(i)) next.delete(i)
+      else next.add(i)
+      return next
+    })
+
+  return (
+    <ul className="-mx-2">
+      {lines.map((line, i) => {
+        const checked = done.has(i)
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              role="checkbox"
+              aria-checked={checked}
+              onClick={() => toggle(i)}
+              className="flex min-h-[40px] w-full select-text items-start gap-3 rounded-xl px-2 py-2 text-left text-[15px] transition-colors duration-150 active:bg-surface-2"
+            >
+              <span
+                className={`mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+                  checked ? 'border-transparent bg-hue-strong text-on-hue' : 'border-line'
+                }`}
+              >
+                {checked && <Check className="size-3.5" strokeWidth={3} />}
+              </span>
+              <span className={checked ? 'text-ink-faint line-through' : 'text-ink'}>{line}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

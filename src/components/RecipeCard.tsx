@@ -9,7 +9,7 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
       href={`/recipes/${recipe.id}`}
       className="card group flex flex-col overflow-hidden transition-[transform,box-shadow] duration-150 ease-out-quart hover:shadow-pop active:scale-[0.98]"
     >
-      <div className="relative aspect-square overflow-hidden">
+      <div className="relative aspect-[4/5] overflow-hidden">
         <RecipeImage
           src={recipe.imageUrl}
           alt={recipe.title}
@@ -33,7 +33,7 @@ export function RecipeCard({ recipe }: { recipe: Recipe }) {
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-3">
-        <h3 className="font-medium leading-snug text-ink line-clamp-2">
+        <h3 className="line-clamp-2 text-sm font-semibold text-ink text-balance">
           {recipe.title}
         </h3>
         {recipe.tags.length > 0 && (

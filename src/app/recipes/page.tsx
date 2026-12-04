@@ -97,8 +97,9 @@ export default function RecipesPage() {
           />
         </div>
 
-        {/* Tag filter chips */}
-        <div className="flex flex-wrap gap-2">
+        {/* Tag filter chips: one sideways-scrolling row on phones so the
+            recipes start above the fold, wrapping on wider screens */}
+        <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
           {RECIPE_TAGS.map((tag) => {
             const active = selectedTags.includes(tag)
             return (
@@ -106,7 +107,7 @@ export default function RecipesPage() {
                 key={tag}
                 onClick={() => toggleTag(tag)}
                 aria-pressed={active}
-                className={`min-h-[36px] rounded-full px-3.5 py-1 text-sm transition-colors duration-150 ${
+                className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-sm transition-colors duration-150 ${
                   active
                     ? 'bg-hue-strong font-semibold text-on-hue'
                     : 'border border-line bg-surface font-medium text-ink-soft hover:text-ink'
@@ -128,7 +129,7 @@ export default function RecipesPage() {
           >
             {[...Array(6)].map((_, i) => (
               <div key={i} className="card animate-pulse overflow-hidden">
-                <div className="aspect-square bg-surface-2" />
+                <div className="aspect-[4/5] bg-surface-2" />
                 <div className="space-y-2 p-3">
                   <div className="h-4 w-4/5 rounded-full bg-surface-2" />
                   <div className="h-3 w-2/5 rounded-full bg-surface-2" />
