@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import { UrlListItem, Tag } from '@/types/url-list'
-import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, StickyNote, Archive, Calendar, MapPin, Phone } from 'lucide-react'
+import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, MapPin, Phone, Star, Navigation, Globe } from 'lucide-react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
 import Image from 'next/image'
@@ -16,6 +16,15 @@ import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 import { DevDataToggle, readDataMode } from './DevDataToggle'
 import { itemTitle } from '@/lib/url-item-title'
 import type { DataMode } from './__fixtures__/url-list'
+
+/** "imdb.com" from a full URL, for button labels */
+function linkHost(url: string) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return 'link'
+  }
+}
 
 type UrlListProps = {
   listType: 'local' | 'shared'
@@ -48,6 +57,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const [editingItem, setEditingItem] = useState<UrlListItem | null>(null)
   const [editForm, setEditForm] = useState<Partial<UrlListItem>>({})
   const [mounted, setMounted] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [selectedTag, setSelectedTag] = useState<string | null>(null)
   const shouldReduceMotion = useReducedMotion()
 
@@ -129,6 +139,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const handleCloseModal = () => {
     setSelectedItem(null)
     setEditingItem(null)
+    setConfirmingDelete(false)
   }
 
   const startEdit = async (e: React.MouseEvent, item: UrlListItem) => {
@@ -185,6 +196,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
       await deleteUrlItem(id)
       setItems(items.filter(item => item.id !== id))
       setSelectedItem(null)
+      setConfirmingDelete(false)
     } catch (error) {
       alert('Failed to delete item. Please try again.')
     }
@@ -467,61 +479,51 @@ export function UrlList({ listType, listId }: UrlListProps) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: shouldReduceMotion ? 0 : 0.2 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-4"
             onClick={handleCloseModal}
           >
+            {/* Sized by its content, anchored to the bottom edge on phones */}
             <motion.div
               layout
               transition={layoutTransition}
-              className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
+              role="dialog"
+              aria-modal="true"
+              aria-label={itemTitle(selectedItem)}
+              className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-pop md:max-w-lg md:rounded-3xl"
               layoutId={`card-${selectedItem.id}`}
-              style={{ width: '100%', maxWidth: '56rem', height: '90dvh', originX: 0.5, originY: 0.5 }}
+              style={{ originX: 0.5, originY: 0.5 }}
               onClick={(e) => e.stopPropagation()}
             >
               {editingItem && editingItem.id === selectedItem.id ? (
-                <div className="flex flex-col h-full">
-                  <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <h2 className="px-5 pt-5 font-display text-xl font-semibold text-ink">
+                    Edit {listType === 'local' ? 'spot' : 'share'}
+                  </h2>
+                  <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
                     <div>
-                      <label className="field-label">
-                        Image URL
-                      </label>
+                      <label className="field-label" htmlFor="edit-title">Title</label>
                       <input
-                        type="url"
-                        value={editingItem.imageUrl}
-                        onChange={(e) => setEditingItem({ ...editingItem, imageUrl: e.target.value })}
-                        className="field"
-                        placeholder="Image URL"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="field-label">
-                        Title
-                      </label>
-                      <input
+                        id="edit-title"
                         type="text"
                         value={editingItem.title}
                         onChange={(e) => setEditingItem({ ...editingItem, title: e.target.value })}
                         className="field"
-                        placeholder="Title"
                       />
                     </div>
 
                     <div>
-                      <label className="field-label">
-                        Description
-                      </label>
+                      <label className="field-label" htmlFor="edit-description">Description</label>
                       <input
+                        id="edit-description"
                         type="text"
-                        value={editingItem.description}
+                        value={editingItem.description || ''}
                         onChange={(e) => setEditingItem({ ...editingItem, description: e.target.value })}
                         className="field"
-                        placeholder="Description"
                       />
                     </div>
 
                     <div>
-                      <label className="field-label">Tags</label>
+                      <span className="field-label">Tags</span>
                       <TagInput
                         existingTags={tags}
                         selectedTags={editingItem.tags}
@@ -534,76 +536,92 @@ export function UrlList({ listType, listId }: UrlListProps) {
                     </div>
 
                     <div>
-                      <label className="field-label">
-                        Notes
-                      </label>
+                      <label className="field-label" htmlFor="edit-notes">Notes</label>
                       <textarea
+                        id="edit-notes"
                         value={editingItem.notes || ''}
                         onChange={(e) => setEditingItem({ ...editingItem, notes: e.target.value })}
                         className="field"
                         rows={3}
-                        placeholder="Notes (optional)"
+                        placeholder="Optional"
                       />
                     </div>
 
-                    <div className="flex gap-2 pt-4">
-                      <button onClick={handleSaveEdit} className="btn-primary flex-1 text-sm">
-                        Save
-                      </button>
-                      <button onClick={handleCloseModal} className="btn-quiet flex-1 text-sm">
-                        Cancel
-                      </button>
+                    <div>
+                      <label className="field-label" htmlFor="edit-image">Image link</label>
+                      <input
+                        id="edit-image"
+                        type="url"
+                        value={editingItem.imageUrl || ''}
+                        onChange={(e) => setEditingItem({ ...editingItem, imageUrl: e.target.value })}
+                        className="field"
+                      />
                     </div>
+                  </div>
+
+                  <div className="flex shrink-0 gap-2 border-t border-line-soft p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:pb-3">
+                    <button type="button" onClick={() => setEditingItem(null)} className="btn-quiet flex-1">
+                      Cancel
+                    </button>
+                    <button type="button" onClick={handleSaveEdit} className="btn-primary flex-1">
+                      Save
+                    </button>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col h-full">
-                  {/* Scrollable content area */}
-                  <div className="flex-1 overflow-y-auto">
-                    {/* Image with overlaid close button */}
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                     <div className="relative">
-                      {selectedItem.imageUrl ? (
-                        <motion.div
-                          className="relative w-full overflow-hidden bg-surface-2"
-                          style={{ aspectRatio: '16/9' }}
-                          layoutId={`image-${selectedItem.id}`}
-                          transition={layoutTransition}
-                        >
+                      <motion.div
+                        className="relative w-full overflow-hidden bg-surface-2"
+                        style={{ aspectRatio: '16/9' }}
+                        layoutId={`image-${selectedItem.id}`}
+                        transition={layoutTransition}
+                      >
+                        {selectedItem.imageUrl ? (
                           <Image
                             src={selectedItem.imageUrl}
                             alt={itemTitle(selectedItem)}
                             fill
-                            className="object-cover ring-1 ring-inset ring-black/10"
-                            sizes="(max-width: 768px) 100vw, 56rem"
+                            className="object-cover"
+                            sizes="(max-width: 768px) 100vw, 32rem"
                           />
-                        </motion.div>
-                      ) : (
-                        <motion.div
-                          className="relative w-full overflow-hidden bg-surface-2"
-                          style={{ aspectRatio: '16/9' }}
-                          layoutId={`image-${selectedItem.id}`}
-                          transition={layoutTransition}
-                        >
+                        ) : (
                           <div className="absolute inset-0 flex items-center justify-center text-ink-faint/50">
                             <ImageIcon className="size-12" />
                           </div>
-                        </motion.div>
-                      )}
+                        )}
+                      </motion.div>
+                      <button
+                        type="button"
+                        onClick={handleCloseModal}
+                        aria-label="Close"
+                        className="absolute right-3 top-3 flex size-11 items-center justify-center rounded-full bg-surface text-ink shadow-soft"
+                      >
+                        <X className="size-5" />
+                      </button>
                     </div>
 
-                    <div className="p-6 space-y-4 pb-20">
-                      {/* Title */}
-                      <motion.h2
-                        className="font-display text-2xl font-semibold text-ink text-balance"
-                        layoutId={`title-${selectedItem.id}`}
-                        transition={layoutTransition}
-                      >
-                        {itemTitle(selectedItem)}
-                      </motion.h2>
+                    <div className="space-y-4 p-5">
+                      <div className="space-y-2">
+                        <motion.h2
+                          className="font-display text-2xl font-semibold text-ink text-balance [overflow-wrap:anywhere]"
+                          layoutId={`title-${selectedItem.id}`}
+                          transition={layoutTransition}
+                        >
+                          {itemTitle(selectedItem)}
+                        </motion.h2>
 
-                      <div className="space-y-4">
-                        {selectedItem.description && (
-                          <p className="text-sm text-ink-soft text-pretty break-words overflow-wrap-anywhere">{selectedItem.description}</p>
+                        {selectedItem.place?.rating != null && (
+                          <p className="flex items-center gap-1 text-sm tabular-nums text-ink-soft">
+                            <Star className="size-3.5 fill-current text-hue" />
+                            {selectedItem.place.rating.toFixed(1)}
+                            {selectedItem.place.userRatingsTotal != null && (
+                              <span className="text-ink-faint">
+                                ({selectedItem.place.userRatingsTotal.toLocaleString()} on Google)
+                              </span>
+                            )}
+                          </p>
                         )}
 
                         <motion.div
@@ -628,81 +646,112 @@ export function UrlList({ listType, listId }: UrlListProps) {
                             </span>
                           )}
                         </motion.div>
+                      </div>
 
-                        {selectedItem.notes && (
-                          <div className="space-y-1">
-                            <h3 className="text-xs font-bold uppercase tracking-wide text-hue">Notes</h3>
-                            <p className="rounded-xl bg-wash p-3 text-sm text-ink-soft text-pretty break-words overflow-wrap-anywhere">
-                              {selectedItem.notes}
-                            </p>
-                          </div>
-                        )}
-
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2 text-sm text-ink-faint">
-                            <Calendar className="size-4 shrink-0" />
-                            <span className="tabular-nums">
-                              Added {formatDate(selectedItem.createdAt.toISOString().split('T')[0])}
-                            </span>
-                          </div>
-
+                      {/* What you came here to do: go, call, or read more */}
+                      {selectedItem.place ? (
+                        <div className="flex gap-2">
                           {selectedItem.url && (
                             <a
                               href={selectedItem.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex items-center gap-2 text-sm font-medium text-hue hover:underline"
+                              className="btn-primary flex-1 px-3 text-sm"
                             >
-                              <Link className="size-4 shrink-0" />
-                              Visit website
+                              <Navigation className="size-4" />
+                              Maps
+                            </a>
+                          )}
+                          {selectedItem.place.phoneNumber && (
+                            <a
+                              href={`tel:${selectedItem.place.phoneNumber.replace(/[^\d+]/g, '')}`}
+                              className="btn-quiet flex-1 px-3 text-sm"
+                            >
+                              <Phone className="size-4" />
+                              Call
+                            </a>
+                          )}
+                          {selectedItem.place.website && (
+                            <a
+                              href={selectedItem.place.website}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-quiet flex-1 px-3 text-sm"
+                            >
+                              <Globe className="size-4" />
+                              Website
                             </a>
                           )}
                         </div>
-                      </div>
+                      ) : (
+                        selectedItem.url && (
+                          <a
+                            href={selectedItem.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-primary w-full text-sm"
+                          >
+                            <Link className="size-4 shrink-0" />
+                            <span className="truncate">Open {linkHost(selectedItem.url)}</span>
+                          </a>
+                        )
+                      )}
+
+                      {selectedItem.place?.address ? (
+                        <p className="flex items-start gap-2 text-sm text-ink-soft">
+                          <MapPin className="mt-0.5 size-4 shrink-0 text-ink-faint" />
+                          <span className="[overflow-wrap:anywhere]">{selectedItem.place.address}</span>
+                        </p>
+                      ) : (
+                        selectedItem.description && (
+                          <p className="text-sm text-ink-soft text-pretty [overflow-wrap:anywhere]">
+                            {selectedItem.description}
+                          </p>
+                        )
+                      )}
+
+                      {selectedItem.notes && (
+                        <div className="space-y-1">
+                          <h3 className="text-xs font-bold uppercase tracking-wide text-hue">Notes</h3>
+                          <p className="whitespace-pre-line rounded-xl bg-wash p-3 text-sm text-ink-soft text-pretty [overflow-wrap:anywhere]">
+                            {selectedItem.notes}
+                          </p>
+                        </div>
+                      )}
+
+                      <p className="text-xs tabular-nums text-ink-faint">
+                        Added {formatDate(selectedItem.createdAt.toISOString().split('T')[0])}
+                      </p>
                     </div>
                   </div>
 
-                  {/* Footer navigation - always visible */}
-                  <nav className="flex shrink-0 items-center justify-between rounded-b-3xl border-t border-line-soft bg-surface-2/60 p-3">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line-soft p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:pb-3">
+                    {/* Two taps to delete: the first only arms it */}
                     <button
+                      type="button"
                       onClick={(e) => {
-                        e.stopPropagation();
-                        deleteItem(e, selectedItem.id);
+                        if (confirmingDelete) deleteItem(e, selectedItem.id)
+                        else setConfirmingDelete(true)
                       }}
-                      aria-label="Delete item"
-                      className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-red-600"
+                      onBlur={() => setConfirmingDelete(false)}
+                      className={`flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
+                        confirmingDelete
+                          ? 'bg-red-600 text-white'
+                          : 'text-ink-faint hover:bg-surface-2 hover:text-red-600'
+                      }`}
                     >
                       <Trash2 className="size-4" />
+                      {confirmingDelete ? 'Tap again to delete' : 'Delete'}
                     </button>
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        startEdit(e, selectedItem);
-                      }}
-                      aria-label="Edit item"
-                      className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
+                      type="button"
+                      onClick={(e) => startEdit(e, selectedItem)}
+                      className="btn-quiet px-4 text-sm"
                     >
                       <Edit2 className="size-4" />
+                      Edit
                     </button>
-                    {selectedItem.url && (
-                      <a
-                        href={selectedItem.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Visit website"
-                        className="flex size-11 items-center justify-center rounded-full text-hue hover:bg-surface-2"
-                      >
-                        <Link className="size-4" />
-                      </a>
-                    )}
-                    <button
-                      onClick={handleCloseModal}
-                      aria-label="Close modal"
-                      className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </nav>
+                  </div>
                 </div>
               )}
             </motion.div>
