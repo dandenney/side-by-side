@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE } from '@/lib/motion'
+import { useScrollLock } from '@/lib/scroll-lock'
 
 /**
  * Bottom sheet on phones, centered dialog from md up. The sheet rises from
@@ -27,6 +28,7 @@ export function SheetDialog({
   children: React.ReactNode
 }) {
   const reduce = useReducedMotion()
+  useScrollLock()
   // Mounted only after a tap, so reading matchMedia here can't mismatch SSR.
   const [isWide] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(min-width: 768px)').matches

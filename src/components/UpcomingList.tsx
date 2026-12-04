@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { UpcomingItem, UpcomingItemForm } from '@/types/upcoming'
 import { Plus, Trash2, Edit2, X, Link, Calendar as CalendarIcon, MapPin } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useScrollLock } from '@/lib/scroll-lock'
 import { DURATION, EASE } from '@/lib/motion'
 import { getUpcomingEvents, createUpcomingEvent, updateUpcomingEvent, deleteUpcomingEvent } from '@/services/upcomingEvents'
 import { Calendar } from '@/components/ui/calendar'
@@ -128,18 +129,7 @@ export default function UpcomingList() {
     loadUpcomingEvents()
   }, [])
 
-  // Lock body scroll when modals are open
-  useEffect(() => {
-    if (selectedItem || isModalOpen || isCalendarOpen) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = 'unset'
-    }
-
-    return () => {
-      document.body.style.overflow = 'unset'
-    }
-  }, [selectedItem, isModalOpen, isCalendarOpen])
+  useScrollLock(Boolean(selectedItem) || isModalOpen || isCalendarOpen)
 
   const loadUpcomingEvents = async () => {
     try {

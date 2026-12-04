@@ -5,6 +5,7 @@ import { UrlListItem, Tag } from '@/types/url-list'
 import { Plus, Trash2, Edit2, X, Link, Tag as TagIcon, MapPin, Phone, Star, Navigation, Globe } from 'lucide-react'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import { DURATION, EASE, SPRING } from '@/lib/motion'
+import { useScrollLock } from '@/lib/scroll-lock'
 import Image from 'next/image'
 import TagInput from './TagInput'
 import { getUrlItems, updateUrlItem, deleteUrlItem, archiveUrlItem } from '@/lib/supabase/url-items'
@@ -25,6 +26,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const [items, setItems] = useState<UrlListItem[]>([])
   const [tags, setTags] = useState<Tag[]>([])
   const [selectedItem, setSelectedItem] = useState<UrlListItem | null>(null)
+  useScrollLock(selectedItem !== null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   // First fetch in flight. Until it lands, an empty `items` means "unknown",
   // not "empty" — show skeletons, never the empty state.
