@@ -343,14 +343,18 @@ export function ShoppingList() {
 
         {/* Clear checked pill */}
         <AnimatePresence>
+          {/* framer owns this pill's transform, so Tailwind's -translate-x-1/2
+              and btn-primary's active:scale would be overwritten by its inline
+              style. Centering (x) and press (whileTap) live in framer instead. */}
           {hasCheckedItems && (
             <motion.button
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16, transition: { duration: DURATION.exit, ease: EASE.outQuart } }}
+              initial={{ opacity: 0, x: '-50%', y: 16 }}
+              animate={{ opacity: 1, x: '-50%', y: 0 }}
+              exit={{ opacity: 0, x: '-50%', y: 16, transition: { duration: DURATION.exit, ease: EASE.outQuart } }}
+              whileTap={{ scale: 0.97, transition: { duration: DURATION.press, ease: EASE.outQuart } }}
               transition={{ duration: DURATION.enter, ease: EASE.outQuart }}
               onClick={archiveChecked}
-              className="btn-primary fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 -translate-x-1/2 md:bottom-8"
+              className="btn-primary fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] left-1/2 z-30 md:bottom-8"
             >
               <Check className="size-4" strokeWidth={3} />
               Got {checkedCount === 1 ? 'it' : `${checkedCount} things`}
