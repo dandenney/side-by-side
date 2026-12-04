@@ -40,7 +40,7 @@ export default function TabBar() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm md:inset-x-auto md:bottom-auto md:left-1/2 md:top-4 md:-translate-x-1/2 md:rounded-full md:border md:border-line-soft md:pb-0 md:shadow-soft"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line-soft bg-surface pb-[env(safe-area-inset-bottom)] md:inset-x-auto md:bottom-auto md:left-1/2 md:top-4 md:-translate-x-1/2 md:rounded-full md:border md:border-line-soft md:pb-0 md:shadow-soft"
     >
       <ul className="mx-auto flex max-w-md items-stretch justify-between px-2 md:max-w-none md:gap-1 md:px-2 md:py-1.5">
         {TABS.map(({ section, label, href, icon: Icon }) => {
@@ -50,7 +50,7 @@ export default function TabBar() {
               <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className="relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 py-1.5 md:min-h-[44px] md:flex-row md:gap-2 md:rounded-full md:px-4"
+                className="relative isolate flex min-h-[52px] items-center justify-center px-1 md:min-h-[44px] md:gap-2 md:rounded-full md:px-4"
               >
                 {active && (
                   <motion.span
@@ -60,18 +60,18 @@ export default function TabBar() {
                         ? { duration: 0 }
                         : SPRING.snappy
                     }
-                    className="absolute inset-x-1 inset-y-1 rounded-2xl bg-tint md:inset-0 md:rounded-full"
+                    className="absolute inset-0 -z-10 m-auto h-9 w-14 max-w-full rounded-full bg-tint md:h-auto md:w-auto"
                     aria-hidden
                   />
                 )}
                 <Icon
-                  className={`relative size-6 transition-colors duration-150 md:size-5 ${
+                  className={`size-6 transition-colors duration-150 md:size-5 ${
                     active ? 'text-tint-ink' : 'text-ink-faint'
                   }`}
                   strokeWidth={active ? 2.25 : 2}
                 />
                 <span
-                  className={`relative text-[11px] font-medium leading-tight transition-colors duration-150 md:text-sm ${
+                  className={`sr-only text-sm font-medium transition-colors duration-150 md:not-sr-only ${
                     active ? 'text-tint-ink' : 'text-ink-faint'
                   }`}
                 >

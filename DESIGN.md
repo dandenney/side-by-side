@@ -61,7 +61,7 @@ Shared vocabulary (classes in `globals.css`):
 
 ## Navigation
 
-`TabBar`: fixed bottom bar on mobile (56px targets, safe-area inset), floating top pill on `md+`. Active tab gets a `bg-tint` bubble (framer-motion `layoutId` spring) in its own section hue. `PageHeader` carries the title, a personality note, optional actions, and sign-out.
+`TabBar`: fixed bottom bar on mobile (icon-only, 52px targets, safe-area inset; labels stay for screen readers), floating top pill with icon + label on `md+`. Active tab gets a `bg-tint` pill behind its icon (framer-motion `layoutId` spring) in its own section hue. `PageHeader` carries the title, a personality note, optional actions, and sign-out.
 
 ## Layout
 
