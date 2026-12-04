@@ -4,9 +4,12 @@ import { useEffect, useState } from 'react'
 import { AnimatePresence } from 'framer-motion'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
+import Image from 'next/image'
 import { format } from 'date-fns'
 import {
   ArrowLeft,
+  Check,
+  Navigation,
   Globe,
   MapPin,
   Phone,
@@ -32,6 +35,16 @@ import {
 } from '@/types/golf'
 import { LogRoundModal } from '@/components/LogRoundModal'
 
+/** Best Google Maps link we can make: the exact place, else its pin, else a search */
+function mapsUrl(course: Course): string | undefined {
+  if (course.placeId) return `https://www.google.com/maps/place/?q=place_id:${course.placeId}`
+  if (course.lat != null && course.lng != null)
+    return `https://www.google.com/maps/search/?api=1&query=${course.lat},${course.lng}`
+  if (course.address)
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(course.address)}`
+  return undefined
+}
+
 export default function CourseDetailPage() {
   const { user, loading } = useAuth()
   const router = useRouter()
@@ -40,6 +53,8 @@ export default function CourseDetailPage() {
   const [course, setCourse] = useState<Course | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [isLogging, setIsLogging] = useState(false)
+  // Round whose delete button has been tapped once; a second tap deletes it
+  const [armedRoundId, setArmedRoundId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!loading && !user) router.push('/login')
@@ -114,6 +129,22 @@ export default function CourseDetailPage() {
           </p>
         ) : (
           <>
+            {course.imageUrl && (
+              <div
+                className="relative overflow-hidden rounded-3xl bg-tint shadow-soft"
+                style={{ aspectRatio: '16/9' }}
+              >
+                <Image
+                  src={course.imageUrl}
+                  alt=""
+                  fill
+                  priority
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 42rem"
+                />
+              </div>
+            )}
+
             <header className="space-y-2">
               <h1 className="font-display text-[2.5rem] font-bold leading-none tracking-tight text-hue-deep">
                 {course.name}
@@ -144,28 +175,42 @@ export default function CourseDetailPage() {
                 </p>
               )}
 
-              <div className="flex flex-wrap gap-3 pt-1 text-sm">
-                {course.website && (
-                  <a
-                    href={course.website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-hue"
-                  >
-                    <Globe className="size-4" />
-                    Website
-                  </a>
-                )}
-                {course.phoneNumber && (
-                  <a
-                    href={`tel:${course.phoneNumber}`}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 font-medium text-hue"
-                  >
-                    <Phone className="size-4" />
-                    Call
-                  </a>
-                )}
-              </div>
+              {/* Go, call, or read more: same row as a Local spot */}
+              {(mapsUrl(course) || course.phoneNumber || course.website) && (
+                <div className="flex gap-2 pt-2">
+                  {mapsUrl(course) && (
+                    <a
+                      href={mapsUrl(course)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-quiet flex-1 px-3 text-sm"
+                    >
+                      <Navigation className="size-4" />
+                      Maps
+                    </a>
+                  )}
+                  {course.phoneNumber && (
+                    <a
+                      href={`tel:${course.phoneNumber.replace(/[^\d+]/g, '')}`}
+                      className="btn-quiet flex-1 px-3 text-sm"
+                    >
+                      <Phone className="size-4" />
+                      Call
+                    </a>
+                  )}
+                  {course.website && (
+                    <a
+                      href={course.website}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="btn-quiet flex-1 px-3 text-sm"
+                    >
+                      <Globe className="size-4" />
+                      Website
+                    </a>
+                  )}
+                </div>
+              )}
             </header>
 
             {course.notes && (
@@ -181,12 +226,14 @@ export default function CourseDetailPage() {
               aria-pressed={course.wantsPlay}
               className={`flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm transition-colors duration-150 ${
                 course.wantsPlay
-                  ? 'bg-hue-strong font-semibold text-on-hue shadow-pop'
+                  ? 'bg-tint font-semibold text-tint-ink'
                   : 'border border-line bg-surface font-medium text-ink-soft'
               }`}
             >
-              <Target className="size-4" />
-              {course.wantsPlay ? 'On the want-to-play list' : 'Want to play'}
+              {/* A state you can flip, not the page's main action: that's
+                  logging a round */}
+              {course.wantsPlay ? <Check className="size-4" strokeWidth={2.5} /> : <Target className="size-4" />}
+              {course.wantsPlay ? 'On our to-play list' : 'Add to our to-play list'}
             </button>
 
             <section className="space-y-3">
@@ -196,7 +243,7 @@ export default function CourseDetailPage() {
                 </h2>
                 <button
                   onClick={() => setIsLogging(true)}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-surface-2 px-3.5 py-1.5 text-sm font-medium text-ink-soft"
+                  className="btn-primary min-h-[40px] px-4 py-2 text-sm"
                 >
                   <Plus className="size-4" />
                   Log a round
@@ -251,11 +298,22 @@ export default function CourseDetailPage() {
                               />
                             )}
                             <button
-                              onClick={() => removeRound(round.id)}
-                              aria-label="Delete round"
-                              className="flex size-9 items-center justify-center rounded-full text-ink-faint hover:text-rose-500"
+                              onClick={() => {
+                                if (armedRoundId === round.id) {
+                                  setArmedRoundId(null)
+                                  removeRound(round.id)
+                                } else setArmedRoundId(round.id)
+                              }}
+                              onBlur={() => setArmedRoundId(null)}
+                              aria-label={armedRoundId === round.id ? 'Tap again to delete round' : 'Delete round'}
+                              className={`flex h-11 min-w-[44px] items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-colors duration-150 ${
+                                armedRoundId === round.id
+                                  ? 'bg-rose-600 px-3 text-white'
+                                  : 'text-ink-faint hover:text-rose-500'
+                              }`}
                             >
                               <Trash2 className="size-4" />
+                              {armedRoundId === round.id && 'Delete?'}
                             </button>
                           </div>
                         </div>

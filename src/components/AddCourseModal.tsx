@@ -1,8 +1,10 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { SheetDialog } from '@/components/ui/sheet-dialog'
 import { MapPin, Search, X, Pencil, Loader2 } from 'lucide-react'
+
+const SEARCH_DEBOUNCE_MS = 350
 import {
   ACCESS_TYPES,
   ACCESS_TYPE_LABELS,
@@ -58,24 +60,41 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
 
   const inDetails = place !== null || handMade
 
-  const search = async () => {
-    if (query.trim().length < 4) return
-    setIsSearching(true)
-    setError(null)
-    try {
-      // Places can't filter by golf_course, so the words go in the query.
-      const response = await fetch(
-        `/api/places?query=${encodeURIComponent(golfSearchQuery(query))}`
-      )
-      if (!response.ok) throw new Error('Failed to search')
-      setResults(await response.json())
-      setSearched(true)
-    } catch {
-      setError('Could not search right now. Try again, or add it by hand.')
-    } finally {
+  // Live search: wait for a pause in typing, and drop responses that a newer
+  // keystroke has made stale
+  const trimmedQuery = query.trim()
+  useEffect(() => {
+    if (trimmedQuery.length < 4) {
+      setResults([])
+      setSearched(false)
       setIsSearching(false)
+      return
     }
-  }
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      setIsSearching(true)
+      setError(null)
+      try {
+        // Places can't filter by golf_course, so the words go in the query.
+        const response = await fetch(
+          `/api/places?query=${encodeURIComponent(golfSearchQuery(trimmedQuery))}`,
+          { signal: controller.signal }
+        )
+        if (!response.ok) throw new Error('Failed to search')
+        setResults(await response.json())
+        setSearched(true)
+        setIsSearching(false)
+      } catch {
+        if (controller.signal.aborted) return
+        setError('Could not search right now. Try again, or add it by hand.')
+        setIsSearching(false)
+      }
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [trimmedQuery])
 
   const pickPlace = async (result: PlaceResult) => {
     setPlace(result)
@@ -158,27 +177,33 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
         </div>
 
         {!inDetails ? (
-          <div className="space-y-4">
+          // Tall on phones so the field sits near the top, clear of the keyboard
+          <div className="min-h-[70dvh] space-y-4 md:min-h-[22rem]">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-ink-faint" />
               <input
-                type="search"
+                type="text"
+                inputMode="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                autoCorrect="off"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && search()}
-                placeholder="Search for a course…"
+                placeholder="Search for a course"
+                aria-label="Search for a course"
                 autoFocus
-                className="field pl-10"
+                className="field pl-10 pr-10"
               />
+              {isSearching && (
+                <Loader2 className="absolute right-3.5 top-1/2 size-4 -translate-y-1/2 animate-spin text-ink-faint" />
+              )}
             </div>
 
-            <button
-              onClick={search}
-              disabled={query.trim().length < 4 || isSearching}
-              className="btn-primary w-full disabled:opacity-50"
-            >
-              {isSearching ? 'Searching…' : 'Search'}
-            </button>
+            {searched && !isSearching && results.length === 0 && (
+              <p className="px-1 text-sm text-ink-soft">
+                Nothing found for &ldquo;{trimmedQuery}&rdquo;. Try adding the town.
+              </p>
+            )}
 
             {results.length > 0 && (
               <ul className="space-y-2">
@@ -190,10 +215,10 @@ export function AddCourseModal({ onClose, onAdded }: AddCourseModalProps) {
                     >
                       <MapPin className="mt-0.5 size-4 shrink-0 text-hue" />
                       <span className="min-w-0">
-                        <span className="block truncate text-[15px] font-medium text-ink">
+                        <span className="block text-[15px] font-medium text-ink [overflow-wrap:anywhere]">
                           {result.name}
                         </span>
-                        <span className="block truncate text-sm text-ink-soft">
+                        <span className="block text-sm text-ink-soft [overflow-wrap:anywhere]">
                           {result.address}
                         </span>
                       </span>

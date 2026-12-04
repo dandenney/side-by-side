@@ -24,7 +24,8 @@ import PageHeader from '@/components/PageHeader'
 type View = 'wants' | 'played' | 'map'
 
 const VIEWS = [
-  { key: 'wants', label: 'Want to Play', icon: Target },
+  // Short enough that three segments fit a phone without truncating
+  { key: 'wants', label: 'To Play', icon: Target },
   { key: 'played', label: 'Played', icon: Flag },
   { key: 'map', label: 'Map', icon: Map },
 ] as const
@@ -134,7 +135,7 @@ export default function GolfPage() {
         </div>
 
         {view !== 'map' && (
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
             {ACCESS_TYPES.map((type) => {
               const active = accessFilter.includes(type)
               return (
@@ -142,7 +143,7 @@ export default function GolfPage() {
                   key={type}
                   onClick={() => toggleAccess(type)}
                   aria-pressed={active}
-                  className={`min-h-[36px] rounded-full px-3.5 py-1 text-sm transition-colors duration-150 ${
+                  className={`min-h-[36px] shrink-0 rounded-full px-3.5 py-1 text-sm transition-colors duration-150 ${
                     active
                       ? 'bg-hue-strong font-semibold text-on-hue'
                       : 'border border-line bg-surface font-medium text-ink-soft hover:text-ink'
@@ -174,7 +175,7 @@ export default function GolfPage() {
           >
             {[...Array(4)].map((_, i) => (
               <div key={i} className="card animate-pulse overflow-hidden">
-                <div className="w-full bg-surface-2" style={{ aspectRatio: '16/9' }} />
+                <div className="w-full bg-surface-2" style={{ aspectRatio: '2/1' }} />
                 <div className="space-y-2 p-3">
                   <div className="h-4 w-3/5 rounded-full bg-surface-2" />
                   <div className="h-3 w-4/5 rounded-full bg-surface-2" />
