@@ -133,7 +133,7 @@ describe('UpcomingList Component', () => {
       // Fill form
       const titleInput = screen.getByLabelText('Title *')
       const descriptionInput = screen.getByLabelText('Description')
-      const urlInput = screen.getByLabelText('URL')
+      const urlInput = screen.getByLabelText('Link')
       const locationInput = screen.getByLabelText('Location')
 
       await userEvent.type(titleInput, 'New Event')
@@ -344,8 +344,9 @@ describe('UpcomingList Component', () => {
       fireEvent.click(eventCard)
 
       // Click delete button
-      const deleteButton = screen.getByRole('button', { name: /delete/i })
-      fireEvent.click(deleteButton)
+      // Delete takes two taps: the first arms it, the second confirms
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }))
+      fireEvent.click(screen.getByRole('button', { name: /tap again to delete/i }))
 
       await waitFor(() => {
         expect(mockServices.deleteUpcomingEvent).toHaveBeenCalledWith('test-id-123')
@@ -364,8 +365,9 @@ describe('UpcomingList Component', () => {
       fireEvent.click(eventCard)
 
       // Delete event
-      const deleteButton = screen.getByRole('button', { name: /delete/i })
-      fireEvent.click(deleteButton)
+      // Delete takes two taps: the first arms it, the second confirms
+      fireEvent.click(screen.getByRole('button', { name: /delete/i }))
+      fireEvent.click(screen.getByRole('button', { name: /tap again to delete/i }))
 
       await waitFor(() => {
         expect(screen.queryByText('Test Event')).not.toBeInTheDocument()

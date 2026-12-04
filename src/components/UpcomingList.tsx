@@ -10,32 +10,85 @@ import { Calendar } from '@/components/ui/calendar'
 import { DateRange } from 'react-day-picker'
 import Image from 'next/image'
 import { logComponentError } from '@/lib/logger'
+import { SheetDialog } from '@/components/ui/sheet-dialog'
+import { itemTitle, linkHost } from '@/lib/url-item-title'
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 
-const formatDate = (dateStr: string) => {
+const parseDate = (dateStr: string) => {
   const [year, month, day] = dateStr.split('-')
-  const date = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
-  return date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+  return new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
 }
 
-const formatDateDifference = (dateStr: string) => {
-  const [year, month, day] = dateStr.split('-')
-  const eventDate = new Date(parseInt(year), parseInt(month) - 1, parseInt(day))
+/** Local YYYY-MM-DD, the same shape events are stored in */
+const toKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+const formatDate = (dateStr: string) =>
+  parseDate(dateStr).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+
+const formatLongDate = (dateStr: string) =>
+  parseDate(dateStr).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+
+const daysFromToday = (dateStr: string) => {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  
-  const diffTime = eventDate.getTime() - today.getTime()
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-  
-  if (diffDays < 0) return 'Past event'
+  return Math.round((parseDate(dateStr).getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+}
+
+/** "Tomorrow", "In 3 weeks", "Happening now": how far off an event is */
+const formatDateDifference = (startDate: string, endDate: string = startDate) => {
+  const diffDays = daysFromToday(startDate)
+
+  if (diffDays < 0) return daysFromToday(endDate) >= 0 ? 'Happening now' : 'Past event'
   if (diffDays === 0) return 'Today'
   if (diffDays === 1) return 'Tomorrow'
   if (diffDays < 7) return `In ${diffDays} days`
   if (diffDays < 14) return 'Next week'
-  if (diffDays < 21) return 'In two weeks'
-  if (diffDays < 28) return 'In three weeks'
-  if (diffDays < 60) return 'Next month'
-  return formatDate(dateStr)
+  if (diffDays < 56) return `In ${Math.round(diffDays / 7)} weeks`
+  if (diffDays < 345) return `In ${Math.round(diffDays / 30)} months`
+  return diffDays < 548 ? 'In a year' : `In ${Math.round(diffDays / 365)} years`
+}
+
+/** Card line under the title: "Sat · Tomorrow", or "Sat – Sun · Next week" */
+const whenLine = (item: Pick<UpcomingItem, 'startDate' | 'endDate'>) => {
+  const weekday = (dateStr: string) => parseDate(dateStr).toLocaleDateString('en-US', { weekday: 'short' })
+  const shortDate = (dateStr: string) =>
+    parseDate(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+  const span = daysFromToday(item.endDate) - daysFromToday(item.startDate)
+  const days =
+    span <= 0
+      ? weekday(item.startDate)
+      : span < 7
+        ? `${weekday(item.startDate)} – ${weekday(item.endDate)}`
+        : `${weekday(item.startDate)}, until ${shortDate(item.endDate)}`
+  return `${days} · ${formatDateDifference(item.startDate, item.endDate)}`
+}
+
+/** Unfurled event titles carry the ticket site's name; trim it for display */
+const eventTitle = (item: Pick<UpcomingItem, 'title' | 'url'>) => itemTitle(item)
+
+const STATUS_LABELS: Record<UpcomingItem['status'], string> = {
+  tickets: 'Tickets!',
+  definitely: 'Definitely',
+  maybe: 'Maybe',
+}
+
+/** Calendar-page tile: month over day, the first thing the eye lands on */
+function DateTile({ dateStr }: { dateStr: string }) {
+  const date = parseDate(dateStr)
+  return (
+    <div
+      aria-hidden
+      className="flex w-12 shrink-0 flex-col items-center rounded-xl bg-tint py-1.5 text-tint-ink"
+    >
+      <span className="text-[11px] font-bold uppercase leading-tight tracking-wide">
+        {date.toLocaleDateString('en-US', { month: 'short' })}
+      </span>
+      <span className="font-display text-2xl font-bold leading-none tabular-nums">
+        {date.getDate()}
+      </span>
+    </div>
+  )
 }
 
 const initialFormState: UpcomingItemForm = {
@@ -69,6 +122,7 @@ export default function UpcomingList() {
   const [calendarMonth, setCalendarMonth] = useState<Date>(new Date())
   const [isCalendarOpen, setIsCalendarOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   useEffect(() => {
     loadUpcomingEvents()
@@ -274,6 +328,8 @@ export default function UpcomingList() {
       from: new Date(parseInt(startYear), parseInt(startMonth) - 1, parseInt(startDay)),
       to: new Date(parseInt(endYear), parseInt(endMonth) - 1, parseInt(endDay))
     })
+    // Open the picker on the event's month, not today's
+    setCalendarMonth(new Date(parseInt(startYear), parseInt(startMonth) - 1, 1))
     setIsModalOpen(true)
   }
 
@@ -292,92 +348,113 @@ export default function UpcomingList() {
 
   const handleCloseModal = () => {
     setSelectedItem(null)
+    setConfirmingDelete(false)
     setEditingItem(null)
     setIsModalOpen(false)
     setDateRange(undefined)
   }
 
+  const todayKey = toKey(new Date())
+  const currentYear = todayKey.slice(0, 4)
+  // Anything that hasn't ended yet is upcoming; the rest sinks to the bottom
+  const upcoming = items.filter((item) => item.endDate >= todayKey)
+  const past = items.filter((item) => item.endDate < todayKey).reverse()
+  const groups = [
+    ...Array.from(new Set(upcoming.map((item) => item.startDate.slice(0, 4)))).map((year) => ({
+      key: year,
+      // This year needs no heading; later years do, since the tiles omit it
+      label: year <= currentYear ? null : year,
+      events: upcoming.filter((item) => item.startDate.slice(0, 4) === year),
+      isPast: false,
+    })),
+    ...(past.length ? [{ key: 'past', label: 'Earlier', events: past, isPast: true }] : []),
+  ]
+
   return (
     <FeatureErrorBoundary featureName="Upcoming Events">
       <div className="mx-auto w-full max-w-md pb-32 md:max-w-2xl">
         <ComponentErrorBoundary>
-          <section className="grid grid-cols-1 gap-3" role="list">
-            {isLoading ? (
-              <div className="col-span-full space-y-3" role="status" aria-live="polite" aria-label="Loading upcoming events">
-                {[...Array(3)].map((_, i) => (
-                  <div key={i} className="card animate-pulse overflow-hidden">
-                    <div className="p-4 space-y-3">
-                      <div className="flex justify-between">
-                        <div className="h-3.5 w-20 bg-surface-2 rounded-full" />
-                        <div className="h-5 w-16 bg-surface-2 rounded-full" />
-                      </div>
-                      <div className="h-5 w-3/4 bg-surface-2 rounded-lg" />
-                      <div className="h-3.5 w-1/2 bg-surface-2 rounded-full" />
-                    </div>
+          {isLoading ? (
+            <div className="space-y-3" role="status" aria-live="polite" aria-label="Loading upcoming events">
+              {[...Array(3)].map((_, i) => (
+                <div key={i} className="card flex animate-pulse items-center gap-3 p-3">
+                  <div className="h-14 w-12 rounded-xl bg-surface-2" />
+                  <div className="flex-1 space-y-2">
+                    <div className="h-4 w-3/4 rounded-full bg-surface-2" />
+                    <div className="h-3.5 w-1/2 rounded-full bg-surface-2" />
                   </div>
-                ))}
-              </div>
-            ) : items.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center gap-4 py-20 text-center">
-                <div className="flex size-16 items-center justify-center rounded-full bg-tint">
-                  <CalendarIcon className="size-7 text-tint-ink" />
                 </div>
-                <div className="space-y-1">
-                  <p className="font-display text-lg font-semibold text-ink">Nothing on the calendar</p>
-                  <p className="text-sm text-ink-soft">Add the next thing you two are excited about.</p>
-                </div>
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center gap-4 py-20 text-center">
+              <div className="flex size-16 items-center justify-center rounded-full bg-tint">
+                <CalendarIcon className="size-7 text-tint-ink" />
               </div>
-            ) : (
-              items.map((item) => (
-                <motion.div
-                  key={item.id}
-                  role="listitem"
-                  className="card cursor-pointer overflow-hidden transition-shadow duration-150 hover:shadow-pop"
-                  onClick={() => handleCardClick(item)}
-                >
-                  <div className="flex items-start gap-3 p-4">
-                    <div className="flex-1 min-w-0 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold uppercase tracking-wide text-hue">
-                          {formatDateDifference(item.startDate)}
-                        </span>
-                        <span
-                          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                            item.status === 'tickets'
-                              ? 'bg-hue-strong text-on-hue'
-                              : item.status === 'definitely'
-                                ? 'bg-tint text-tint-ink'
-                                : 'border border-line bg-surface-2 text-ink-soft'
-                          }`}
-                        >
-                          {item.status === 'tickets' ? 'Tickets!' : item.status.charAt(0).toUpperCase() + item.status.slice(1)}
-                        </span>
-                      </div>
-                      <h3 className="font-display text-lg font-semibold leading-snug text-ink text-balance">{item.title}</h3>
-                      <p className="text-sm text-ink-faint tabular-nums">{formatDate(item.startDate)}</p>
-                      {item.location && (
-                        <div className="flex items-center gap-1.5 text-sm text-ink-faint">
-                          <MapPin className="size-3.5 shrink-0" />
-                          <span className="truncate">{item.location}</span>
+              <div className="space-y-1">
+                <p className="font-display text-lg font-semibold text-ink">Nothing on the calendar</p>
+                <p className="text-sm text-ink-soft">Add the next thing you two are excited about.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {groups.map((group) => (
+                <section key={group.key} className={group.isPast ? 'opacity-70' : undefined}>
+                  {group.label && (
+                    <h2 className="mb-2 px-1 font-display text-sm font-bold uppercase tracking-wider text-hue">
+                      {group.label}
+                    </h2>
+                  )}
+                  <div className="space-y-3" role="list">
+                    {group.events.map((item) => (
+                      <motion.div
+                        key={item.id}
+                        role="listitem"
+                        className="card cursor-pointer overflow-hidden transition-shadow duration-150 hover:shadow-pop"
+                        onClick={() => handleCardClick(item)}
+                      >
+                        <div className="flex items-center gap-3 p-3">
+                          <DateTile dateStr={item.startDate} />
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <h3 className="line-clamp-2 font-display text-[17px] font-semibold leading-snug text-ink">
+                              {eventTitle(item)}
+                            </h3>
+                            <p className="text-sm tabular-nums text-ink-soft">
+                              {group.isPast ? formatDate(item.startDate) : whenLine(item)}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                  item.status === 'tickets'
+                                    ? 'bg-hue-strong text-on-hue'
+                                    : item.status === 'definitely'
+                                      ? 'bg-tint text-tint-ink'
+                                      : 'border border-line bg-surface-2 text-ink-soft'
+                                }`}
+                              >
+                                {STATUS_LABELS[item.status]}
+                              </span>
+                              {item.location && (
+                                <span className="flex min-w-0 items-center gap-1 text-sm text-ink-faint">
+                                  <MapPin className="size-3.5 shrink-0" />
+                                  <span className="truncate">{item.location}</span>
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {item.imageUrl && (
+                            <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-surface-2">
+                              <Image src={item.imageUrl} alt="" fill className="object-cover" sizes="64px" />
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
-                    {item.imageUrl && (
-                      <div className="relative size-20 shrink-0 overflow-hidden rounded-xl ring-1 ring-line">
-                        <Image
-                          src={item.imageUrl}
-                          alt={item.title}
-                          fill
-                          className="object-cover"
-                          sizes="80px"
-                        />
-                      </div>
-                    )}
+                      </motion.div>
+                    ))}
                   </div>
-                </motion.div>
-              ))
-            )}
-          </section>
+                </section>
+              ))}
+            </div>
+          )}
         </ComponentErrorBoundary>
 
       {/* Add Item Button */}
@@ -390,15 +467,15 @@ export default function UpcomingList() {
         <Plus className="size-6" />
       </motion.button>
 
-      {/* Event Detail Modal */}
+      {/* Event detail: sized by its content, anchored to the bottom on phones */}
       <AnimatePresence>
-        {selectedItem && (
+        {selectedItem && !isModalOpen && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: DURATION.exit, ease: EASE.outQuart }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center md:p-4"
             onClick={handleCloseModal}
           >
             <motion.div
@@ -406,119 +483,127 @@ export default function UpcomingList() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col rounded-3xl bg-surface shadow-pop"
-              layoutId={`card-${selectedItem.id}`}
-              style={{ width: '100%', maxWidth: '56rem' }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={eventTitle(selectedItem)}
+              className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-3xl bg-surface shadow-pop md:max-w-lg md:rounded-3xl"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex flex-col min-h-0 flex-1">
-                {selectedItem.imageUrl && (
-                  <div className="relative w-full overflow-hidden rounded-t-3xl" style={{ aspectRatio: '16/9' }}>
-                    <Image
-                      src={selectedItem.imageUrl}
-                      alt={selectedItem.title}
-                      fill
-                      className="object-cover ring-1 ring-inset ring-black/10"
-                      sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-                    />
-                  </div>
-                )}
-                <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0">
-                  <div className="flex justify-between items-start gap-4">
-                    <div className="space-y-1">
-                      <span className="text-xs font-bold uppercase tracking-wide text-hue">{formatDateDifference(selectedItem.startDate)}</span>
-                      <h2 className="font-display text-2xl font-semibold text-ink text-balance">{selectedItem.title}</h2>
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                <div className="relative">
+                  {selectedItem.imageUrl && (
+                    <div className="relative w-full overflow-hidden bg-surface-2" style={{ aspectRatio: '16/9' }}>
+                      <Image
+                        src={selectedItem.imageUrl}
+                        alt=""
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 32rem"
+                      />
                     </div>
-                    <button
-                      onClick={handleCloseModal}
-                      className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink-soft"
-                      aria-label="Close"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-3">
-                    {selectedItem.description && (
-                      <p className="text-sm text-ink-soft text-pretty">{selectedItem.description}</p>
-                    )}
-
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-2 text-sm text-ink-soft">
-                        <CalendarIcon className="size-4 shrink-0 text-hue" />
-                        <span className="tabular-nums">
-                          {formatDate(selectedItem.startDate)}
-                          {selectedItem.startDate !== selectedItem.endDate && (
-                            <> – {formatDate(selectedItem.endDate)}</>
-                          )}
-                        </span>
-                      </div>
-
-                      {selectedItem.location && (
-                        <div className="flex items-center gap-2 text-sm text-ink-soft">
-                          <MapPin className="size-4 shrink-0 text-hue" />
-                          <span>{selectedItem.location}</span>
-                        </div>
-                      )}
-
-                      {selectedItem.url && (
-                        <div className="flex items-center gap-2 text-sm">
-                          <Link className="size-4 shrink-0 text-hue" />
-                          <a
-                            href={selectedItem.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="font-medium text-hue hover:underline"
-                          >
-                            Visit website
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    aria-label="Close"
+                    className={`absolute right-3 top-3 flex size-11 items-center justify-center rounded-full text-ink ${
+                      selectedItem.imageUrl ? 'bg-surface shadow-soft' : 'bg-surface-2'
+                    }`}
+                  >
+                    <X className="size-5" />
+                  </button>
                 </div>
 
-                <nav className="flex items-center justify-between rounded-b-3xl border-t border-line-soft bg-surface-2/60 p-3">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDelete(selectedItem.id);
-                      handleCloseModal();
-                    }}
-                    className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-red-600"
-                    aria-label="Delete"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleEdit(selectedItem);
-                    }}
-                    className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
-                    aria-label="Edit"
-                  >
-                    <Edit2 className="size-4" />
-                  </button>
+                <div className="space-y-4 p-5">
+                  {/* Leave room for the close button when there's no photo */}
+                  <div className={`space-y-2 ${selectedItem.imageUrl ? '' : 'pr-12'}`}>
+                    <p className="text-xs font-bold uppercase tracking-wide text-hue">
+                      {formatDateDifference(selectedItem.startDate, selectedItem.endDate)}
+                    </p>
+                    <h2 className="font-display text-2xl font-semibold text-ink text-balance [overflow-wrap:anywhere]">
+                      {eventTitle(selectedItem)}
+                    </h2>
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                        selectedItem.status === 'tickets'
+                          ? 'bg-hue-strong text-on-hue'
+                          : selectedItem.status === 'definitely'
+                            ? 'bg-tint text-tint-ink'
+                            : 'border border-line bg-surface-2 text-ink-soft'
+                      }`}
+                    >
+                      {STATUS_LABELS[selectedItem.status]}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="flex items-start gap-2 text-[15px] text-ink">
+                      <CalendarIcon className="mt-0.5 size-4 shrink-0 text-ink-faint" />
+                      <span className="tabular-nums">
+                        {formatLongDate(selectedItem.startDate)}
+                        {selectedItem.startDate !== selectedItem.endDate && (
+                          <> – {formatLongDate(selectedItem.endDate)}</>
+                        )}
+                      </span>
+                    </p>
+                    {selectedItem.location && (
+                      <p className="flex items-start gap-2 text-[15px] text-ink">
+                        <MapPin className="mt-0.5 size-4 shrink-0 text-ink-faint" />
+                        <span className="[overflow-wrap:anywhere]">{selectedItem.location}</span>
+                      </p>
+                    )}
+                  </div>
+
                   {selectedItem.url && (
                     <a
                       href={selectedItem.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex size-11 items-center justify-center rounded-full text-hue hover:bg-surface-2"
-                      aria-label="Visit website"
+                      className="btn-primary w-full text-sm"
                     >
-                      <Link className="size-4" />
+                      <Link className="size-4 shrink-0" />
+                      <span className="truncate">Open {linkHost(selectedItem.url) ?? 'link'}</span>
                     </a>
                   )}
-                  <button
-                    onClick={handleCloseModal}
-                    className="flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink"
-                    aria-label="Close"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </nav>
+
+                  {selectedItem.description && (
+                    <p className="text-sm text-ink-soft text-pretty [overflow-wrap:anywhere]">
+                      {selectedItem.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line-soft p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] md:pb-3">
+                {/* Two taps to delete: the first only arms it */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirmingDelete) {
+                      setConfirmingDelete(true)
+                      return
+                    }
+                    handleDelete(selectedItem.id)
+                    handleCloseModal()
+                  }}
+                  onBlur={() => setConfirmingDelete(false)}
+                  className={`flex min-h-[44px] items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors duration-150 ${
+                    confirmingDelete
+                      ? 'bg-red-600 text-white'
+                      : 'text-ink-faint hover:bg-surface-2 hover:text-red-600'
+                  }`}
+                >
+                  <Trash2 className="size-4" />
+                  {confirmingDelete ? 'Tap again to delete' : 'Delete'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEdit(selectedItem)}
+                  className="btn-quiet px-4 text-sm"
+                >
+                  <Edit2 className="size-4" />
+                  Edit
+                </button>
               </div>
             </motion.div>
           </motion.div>
@@ -528,34 +613,57 @@ export default function UpcomingList() {
       {/* Add/Edit Event Modal */}
       <AnimatePresence>
         {isModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-            onClick={handleCloseModal}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-3xl bg-surface p-6 shadow-pop"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mb-5 flex items-center justify-between">
+          <SheetDialog label={editingItem ? 'Edit event' : 'Add an event'} onClose={handleCloseModal}>
+              <div className="mb-4 flex items-center justify-between">
                 <h2 className="font-display text-xl font-semibold text-ink">
                   {editingItem ? 'Edit event' : 'Add an event'}
                 </h2>
                 <button
+                  type="button"
                   onClick={handleCloseModal}
                   aria-label="Close"
-                  className="flex size-10 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink-soft"
+                  className="-mr-2 flex size-11 items-center justify-center rounded-full text-ink-faint hover:bg-surface-2 hover:text-ink-soft"
                 >
                   <X className="size-5" />
                 </button>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
+                {/* The link comes first: pasting one fills in most of the rest */}
+                <div>
+                  <label htmlFor="url" className="field-label">
+                    Link
+                  </label>
+                  <div className="relative">
+                    <input
+                      id="url"
+                      type="url"
+                      name="url"
+                      value={formData.url}
+                      onChange={handleInputChange}
+                      className="field pr-11"
+                      placeholder="Paste the event or ticket page"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                    />
+                    {isFetchingMeta && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <div className="size-5 animate-spin rounded-full border-2 border-line border-t-hue"></div>
+                      </div>
+                    )}
+                  </div>
+                  {metaError ? (
+                    <p className="mt-1 text-sm text-ink-soft">
+                      Couldn&apos;t read that page. Fill in the details by hand.
+                    </p>
+                  ) : (
+                    !editingItem &&
+                    !formData.url && (
+                      <p className="mt-1 text-sm text-ink-faint">Optional. Fills in the title, photo and date.</p>
+                    )
+                  )}
+                </div>
+
                 <div>
                   <label htmlFor="title" className="field-label">
                     Title *
@@ -572,77 +680,10 @@ export default function UpcomingList() {
                 </div>
 
                 <div>
-                  <label htmlFor="description" className="field-label">
-                    Description
-                  </label>
-                  <textarea
-                    id="description"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleInputChange}
-                    className="field"
-                    rows={3}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="url" className="field-label">
-                    URL
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="url"
-                      type="url"
-                      name="url"
-                      value={formData.url}
-                      onChange={handleInputChange}
-                      className="field"
-                      placeholder="https://example.com"
-                    />
-                    {isFetchingMeta && (
-                      <div className="absolute right-3 top-2">
-                        <div className="size-5 animate-spin rounded-full border-b-2 border-hue"></div>
-                      </div>
-                    )}
-                  </div>
-                  {metaError && (
-                    <p className="mt-1 text-sm text-red-500">{metaError}</p>
-                  )}
-                </div>
-
-                <div>
-                  <label htmlFor="imageUrl" className="field-label">
-                    Image URL
-                  </label>
-                  <input
-                    id="imageUrl"
-                    type="url"
-                    name="imageUrl"
-                    value={formData.imageUrl}
-                    onChange={handleInputChange}
-                    className="field"
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="location" className="field-label">
-                    Location
-                  </label>
-                  <input
-                    id="location"
-                    type="text"
-                    name="location"
-                    value={formData.location}
-                    onChange={handleInputChange}
-                    className="field"
-                  />
-                </div>
-
-                <div>
                   <label className="field-label">
                     Date *
                   </label>
-                  
+
                   <button
                     type="button"
                     onClick={() => setIsCalendarOpen(true)}
@@ -765,33 +806,82 @@ export default function UpcomingList() {
                 </div>
 
                 <div>
-                  <label htmlFor="status" className="field-label">
-                    Status
-                  </label>
-                  <select
-                    id="status"
-                    name="status"
-                    value={formData.status}
-                    onChange={handleInputChange}
-                    className="field"
-                  >
-                    <option value="tickets">Tickets</option>
-                    <option value="definitely">Definitely</option>
-                    <option value="maybe">Maybe</option>
-                  </select>
+                  <span className="field-label" id="status-label">
+                    How sure are we?
+                  </span>
+                  <div className="flex rounded-full bg-surface-2 p-1" role="group" aria-labelledby="status-label">
+                    {(['maybe', 'definitely', 'tickets'] as const).map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        aria-pressed={formData.status === status}
+                        onClick={() => setFormData((prev) => ({ ...prev, status }))}
+                        className={`min-h-[40px] flex-1 rounded-full px-3 py-1.5 text-sm transition-colors duration-150 ${
+                          formData.status === status
+                            ? 'bg-tint font-semibold text-tint-ink'
+                            : 'font-medium text-ink-faint hover:text-ink-soft'
+                        }`}
+                      >
+                        {STATUS_LABELS[status]}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="flex justify-end">
+                <div>
+                  <label htmlFor="location" className="field-label">
+                    Location
+                  </label>
+                  <input
+                    id="location"
+                    type="text"
+                    name="location"
+                    value={formData.location}
+                    onChange={handleInputChange}
+                    className="field"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="description" className="field-label">
+                    Description
+                  </label>
+                  <textarea
+                    id="description"
+                    name="description"
+                    value={formData.description}
+                    onChange={handleInputChange}
+                    className="field"
+                    rows={2}
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="imageUrl" className="field-label">
+                    Image link
+                  </label>
+                  <input
+                    id="imageUrl"
+                    type="url"
+                    name="imageUrl"
+                    value={formData.imageUrl}
+                    onChange={handleInputChange}
+                    className="field"
+                  />
+                </div>
+
+                {/* Pinned to the sheet's bottom edge; the negative margin
+                    cancels the sheet's own bottom padding */}
+                <div className="sticky bottom-0 -mx-5 -mb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] border-t border-line-soft bg-surface px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] pt-3 md:-mb-5 md:pb-5">
                   <button
                     type="submit"
-                    className="btn-primary"
+                    className="btn-primary w-full"
                   >
                     {editingItem ? 'Update' : 'Add'} Event
                   </button>
                 </div>
               </form>
-            </motion.div>
-          </motion.div>
+          </SheetDialog>
         )}
       </AnimatePresence>
       </div>
