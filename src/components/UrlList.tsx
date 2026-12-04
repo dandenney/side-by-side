@@ -27,6 +27,22 @@ export function UrlList({ listType, listId }: UrlListProps) {
   const [selectedItem, setSelectedItem] = useState<UrlListItem | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
+  // First fetch in flight. Until it lands, an empty `items` means "unknown",
+  // not "empty" — show skeletons, never the empty state.
+  const [isFetching, setIsFetching] = useState(true)
+  // Filter chip names from the last visit, so the chip row renders at its
+  // final height before the items arrive. UrlList only mounts client-side
+  // (pages gate on auth), so reading localStorage here can't mismatch SSR.
+  const chipCacheKey = `sbs:filter-chips:${listType}:${listId}`
+  const [cachedChips] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return []
+    try {
+      const parsed = JSON.parse(localStorage.getItem(chipCacheKey) ?? '[]')
+      return Array.isArray(parsed) ? parsed.filter((t) => typeof t === 'string') : []
+    } catch {
+      return []
+    }
+  })
   const [editingItem, setEditingItem] = useState<UrlListItem | null>(null)
   const [editForm, setEditForm] = useState<Partial<UrlListItem>>({})
   const [error, setError] = useState<string | null>(null)
@@ -87,6 +103,17 @@ export function UrlList({ listType, listId }: UrlListProps) {
     })
     return Array.from(tags)
   }, [items])
+
+  const filterChips = isFetching ? cachedChips : existingTags
+
+  useEffect(() => {
+    if (isFetching) return
+    try {
+      localStorage.setItem(chipCacheKey, JSON.stringify(existingTags))
+    } catch {
+      // storage full or blocked: the chip row just won't be pre-sized next time
+    }
+  }, [isFetching, existingTags, chipCacheKey])
 
   const itemVariants = {
     initial: shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 20, scale: 0.95 },
@@ -154,6 +181,8 @@ export function UrlList({ listType, listId }: UrlListProps) {
         setTags(tagsData)
       } catch (error) {
         console.error('Error loading data:', error)
+      } finally {
+        setIsFetching(false)
       }
     }
     loadData()
@@ -665,7 +694,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
         <div className="mx-auto w-full max-w-md space-y-4 pb-32 md:max-w-2xl lg:max-w-4xl">
           {/* Tag Filter */}
           <div className="flex flex-wrap gap-2">
-            {[null, 'untagged', ...existingTags].map((tag) => (
+            {[null, 'untagged', ...filterChips].map((tag) => (
               <button
                 key={tag ?? '__all__'}
                 onClick={() => setSelectedTag(tag)}
@@ -681,7 +710,30 @@ export function UrlList({ listType, listId }: UrlListProps) {
             ))}
           </div>
 
-          {mounted && visibleItems.length === 0 && (
+          {isFetching && (
+            // Same box as a real card: 16:9 image, p-3, a text-sm title line
+            // (20px line box) and a text-xs tag pill (20px)
+            <div
+              className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+              role="status"
+              aria-live="polite"
+              aria-label={listType === 'local' ? 'Loading spots' : 'Loading shares'}
+            >
+              {[...Array(6)].map((_, i) => (
+                <div key={i} className="card flex animate-pulse flex-col overflow-hidden">
+                  <div className="w-full bg-surface-2" style={{ aspectRatio: '16/9' }} />
+                  <div className="flex flex-1 flex-col gap-2 p-3">
+                    <div className="flex h-5 items-center">
+                      <div className="h-3.5 w-4/5 rounded-full bg-surface-2" />
+                    </div>
+                    <div className="h-5 w-16 rounded-full bg-surface-2" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {mounted && !isFetching && visibleItems.length === 0 && (
             <div className="flex flex-col items-center gap-4 py-20 text-center">
               <div className="flex size-16 items-center justify-center rounded-full bg-tint">
                 {listType === 'local' ? (

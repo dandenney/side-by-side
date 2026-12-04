@@ -41,3 +41,6 @@ next-env.d.ts
 
 # Generated launch-video workspace (/brag)
 brag-output/
+
+# layout-shift tooling, session, and recordings
+/.layout-shift/

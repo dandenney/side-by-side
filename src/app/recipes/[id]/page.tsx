@@ -86,8 +86,32 @@ export default function RecipeDetailPage() {
 
   if (isLoading) {
     return (
-      <main data-section="recipes" className="min-h-dvh bg-wash">
-        <p className="py-12 text-center text-sm text-ink-faint">Loading…</p>
+      // Same shell as the loaded page (header row, 4:3 photo card, title
+      // block) so the recipe fills in place instead of replacing a blank page
+      <main data-section="recipes" className="min-h-dvh bg-wash pb-32">
+        <div
+          className="mx-auto max-w-md space-y-5 p-4 md:max-w-2xl md:pt-24 lg:max-w-4xl"
+          role="status"
+          aria-live="polite"
+          aria-label="Loading recipe"
+        >
+          <div className="flex items-center justify-between">
+            <BackLink />
+          </div>
+          <div className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+            <div className="card animate-pulse overflow-hidden">
+              <div className="aspect-[4/3] bg-surface-2" />
+              <div className="space-y-4 p-4">
+                <div className="flex h-8 items-center">
+                  <div className="h-6 w-3/4 rounded-full bg-surface-2" />
+                </div>
+                <div className="flex h-5 items-center">
+                  <div className="h-3.5 w-24 rounded-full bg-surface-2" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     )
   }
