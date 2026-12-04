@@ -1,6 +1,6 @@
 # 004 — Make the Upcoming detail modal close faster than it opens
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 0c880da
 - **Severity**: MEDIUM
 - **Category**: Easing & duration

@@ -130,19 +130,9 @@ export function UrlList({ listType, listId }: UrlListProps) {
       transition: { duration: 0 }
     },
     tap: shouldReduceMotion ? {} : {
-      scale: 0.96,
-      transition: {
-        type: "spring",
-        stiffness: 400,
-        damping: 17
-      }
-    }
-  }
-
-  const modalContentVariants = {
-    initial: { opacity: 0 },
-    animate: { opacity: 1, transition: { duration: shouldReduceMotion ? 0 : 0.2 } },
-    exit: { opacity: 0, transition: { duration: shouldReduceMotion ? 0 : 0.4 } },
+      scale: 0.97,
+      transition: { duration: 0.15, ease: [0.25, 1, 0.5, 1] },
+    },
   }
 
   // Shared layout transition for card-to-modal animation
@@ -778,82 +768,87 @@ export function UrlList({ listType, listId }: UrlListProps) {
             </div>
           )}
 
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <AnimatePresence mode="popLayout">
-              {visibleItems.map(item => (
-                <motion.div
-                  key={item.id}
-                  variants={itemVariants}
-                  initial="initial"
-                  animate="animate"
-                  exit="exit"
-                  whileTap="tap"
-                  layout
-                  transition={layoutTransition}
-                  className={`card flex cursor-pointer flex-col overflow-hidden transition-shadow duration-150 hover:shadow-pop ${selectedItem?.id === item.id ? 'pointer-events-none opacity-0' : ''}`}
-                  layoutId={`card-${item.id}`}
-                  onClick={() => handleCardClick(item)}
-                  style={{ originX: 0.5, originY: 0.5 }}
-                >
+          {/* Mount after the first fetch so cards already in the list render in
+              place; only items added or removed later animate (no page-load
+              choreography, per DESIGN.md) */}
+          {!isFetching && (
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <AnimatePresence mode="popLayout" initial={false}>
+                {visibleItems.map(item => (
                   <motion.div
-                    className="relative w-full overflow-hidden bg-surface-2"
-                    layoutId={`image-${item.id}`}
+                    key={item.id}
+                    variants={itemVariants}
+                    initial="initial"
+                    animate="animate"
+                    exit="exit"
+                    whileTap="tap"
+                    layout
                     transition={layoutTransition}
-                    style={{ aspectRatio: '16/9' }}
+                    className={`card flex cursor-pointer flex-col overflow-hidden transition-shadow duration-150 hover:shadow-pop ${selectedItem?.id === item.id ? 'pointer-events-none opacity-0' : ''}`}
+                    layoutId={`card-${item.id}`}
+                    onClick={() => handleCardClick(item)}
+                    style={{ originX: 0.5, originY: 0.5 }}
                   >
-                    <CardImage src={item.imageUrl} alt={itemTitle(item)} />
-                  </motion.div>
-                  <div className="p-3 flex-1 flex flex-col gap-2">
-                    {/* Clamped so one SEO-length og:title can't stretch the row;
-                        the full title is in the tooltip and the detail view.
-                        overflow-wrap: anywhere lets a raw-URL title wrap. */}
-                    <motion.h3
-                      className="line-clamp-3 text-sm font-semibold text-ink text-balance [overflow-wrap:anywhere]"
-                      layoutId={`title-${item.id}`}
-                      transition={layoutTransition}
-                      title={itemTitle(item)}
-                      dir="auto"
-                    >
-                      {itemTitle(item)}
-                    </motion.h3>
                     <motion.div
-                      className="flex flex-wrap gap-1"
-                      layoutId={`tags-${item.id}`}
+                      className="relative w-full overflow-hidden bg-surface-2"
+                      layoutId={`image-${item.id}`}
                       transition={layoutTransition}
+                      style={{ aspectRatio: '16/9' }}
                     >
-                      {item.tags?.length ? (
-                        <>
-                          {item.tags.slice(0, 2).map(tag => (
-                            <span
-                              key={tag.id}
-                              title={tag.name}
-                              className="inline-flex max-w-full items-center gap-1 rounded-full bg-tint py-0.5 pl-1.5 pr-2 text-xs font-medium text-tint-ink"
-                            >
-                              <TagIcon className="size-3 shrink-0" />
-                              <span className="truncate">{tag.name}</span>
-                            </span>
-                          ))}
-                          {item.tags.length > 2 && (
-                            <span
-                              title={item.tags.slice(2).map(t => t.name).join(', ')}
-                              className="inline-flex items-center rounded-full bg-tint px-2 py-0.5 text-xs font-medium tabular-nums text-tint-ink"
-                            >
-                              +{item.tags.length - 2}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-1.5 pr-2 text-xs text-ink-faint">
-                          <TagIcon className="size-3 shrink-0" />
-                          Untagged
-                        </span>
-                      )}
+                      <CardImage src={item.imageUrl} alt={itemTitle(item)} />
                     </motion.div>
-                  </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </section>
+                    <div className="p-3 flex-1 flex flex-col gap-2">
+                      {/* Clamped so one SEO-length og:title can't stretch the row;
+                          the full title is in the tooltip and the detail view.
+                          overflow-wrap: anywhere lets a raw-URL title wrap. */}
+                      <motion.h3
+                        className="line-clamp-3 text-sm font-semibold text-ink text-balance [overflow-wrap:anywhere]"
+                        layoutId={`title-${item.id}`}
+                        transition={layoutTransition}
+                        title={itemTitle(item)}
+                        dir="auto"
+                      >
+                        {itemTitle(item)}
+                      </motion.h3>
+                      <motion.div
+                        className="flex flex-wrap gap-1"
+                        layoutId={`tags-${item.id}`}
+                        transition={layoutTransition}
+                      >
+                        {item.tags?.length ? (
+                          <>
+                            {item.tags.slice(0, 2).map(tag => (
+                              <span
+                                key={tag.id}
+                                title={tag.name}
+                                className="inline-flex max-w-full items-center gap-1 rounded-full bg-tint py-0.5 pl-1.5 pr-2 text-xs font-medium text-tint-ink"
+                              >
+                                <TagIcon className="size-3 shrink-0" />
+                                <span className="truncate">{tag.name}</span>
+                              </span>
+                            ))}
+                            {item.tags.length > 2 && (
+                              <span
+                                title={item.tags.slice(2).map(t => t.name).join(', ')}
+                                className="inline-flex items-center rounded-full bg-tint px-2 py-0.5 text-xs font-medium tabular-nums text-tint-ink"
+                              >
+                                +{item.tags.length - 2}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-surface-2 py-0.5 pl-1.5 pr-2 text-xs text-ink-faint">
+                            <TagIcon className="size-3 shrink-0" />
+                            Untagged
+                          </span>
+                        )}
+                      </motion.div>
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+            </section>
+          )}
         </div>
 
       {process.env.NODE_ENV !== 'production' && (
@@ -886,7 +881,7 @@ export function UrlList({ listType, listId }: UrlListProps) {
               transition={layoutTransition}
               className="mx-auto flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-surface shadow-pop"
               layoutId={isCreatingNewItem ? 'new-item' : `card-${selectedItem.id}`}
-              style={{ width: '100%', maxWidth: '56rem', height: '90vh', originX: 0.5, originY: 0.5 }}
+              style={{ width: '100%', maxWidth: '56rem', height: '90dvh', originX: 0.5, originY: 0.5 }}
               onClick={(e) => e.stopPropagation()}
             >
               {editingItem && (editingItem.id === selectedItem.id || isCreatingNewItem) ? (

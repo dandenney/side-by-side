@@ -1,6 +1,6 @@
 # 003 — Replace the wobbly Shares/Local card press with crisp feedback
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 0c880da
 - **Severity**: MEDIUM
 - **Category**: Cohesion / physicality (press feedback)

@@ -221,7 +221,7 @@ export function ShoppingList() {
                     <span className="text-xs tabular-nums text-ink-faint">{groupedItems[store].length}</span>
                   </h2>
                   <div className="card divide-y divide-line-soft overflow-hidden">
-                    <AnimatePresence mode="popLayout">
+                    <AnimatePresence mode="popLayout" initial={false}>
                       {groupedItems[store].map(item => (
                         <motion.div
                           key={item.id}

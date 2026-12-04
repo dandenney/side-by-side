@@ -1,6 +1,6 @@
 # 001 — Stop list cards animating in on every page load
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 0c880da
 - **Severity**: HIGH
 - **Category**: Purpose & frequency

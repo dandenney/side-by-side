@@ -1,6 +1,6 @@
 # 002 — Make every framer-motion animation respect reduced motion
 
-- **Status**: TODO
+- **Status**: DONE
 - **Commit**: 0c880da
 - **Severity**: MEDIUM
 - **Category**: Accessibility

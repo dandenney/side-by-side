@@ -5,6 +5,7 @@ import { AuthProvider } from "@/contexts/AuthContext"
 import Migration from "@/components/Migration"
 import { PageErrorBoundary } from "@/components/ErrorBoundaries"
 import TabBar from "@/components/TabBar"
+import MotionProvider from "@/components/MotionProvider"
 import { sectionThemeColor } from "@/lib/sectionViewport"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
@@ -38,11 +39,13 @@ export default function RootLayout({
         suppressHydrationWarning={true}
       >
         <PageErrorBoundary>
-          <AuthProvider>
-            <Migration />
-            {children}
-            <TabBar />
-          </AuthProvider>
+          <MotionProvider>
+            <AuthProvider>
+              <Migration />
+              {children}
+              <TabBar />
+            </AuthProvider>
+          </MotionProvider>
         </PageErrorBoundary>
       </body>
     </html>

@@ -5,10 +5,10 @@ self-contained: hand it to any agent, or say `improve-animations execute <plan>`
 
 | # | Plan | Severity | Status |
 | --- | --- | --- | --- |
-| 001 | [Stop list cards animating in on every page load](001-no-page-load-list-entrances.md) | HIGH | TODO |
-| 002 | [Make every framer-motion animation respect reduced motion](002-global-reduced-motion-for-framer.md) | MEDIUM | TODO |
-| 003 | [Replace the wobbly Shares/Local card press with crisp feedback](003-crisp-card-press-feedback.md) | MEDIUM | TODO |
-| 004 | [Make the Upcoming detail modal close faster than it opens](004-faster-modal-content-exit.md) | MEDIUM | TODO |
+| 001 | [Stop list cards animating in on every page load](001-no-page-load-list-entrances.md) | HIGH | DONE |
+| 002 | [Make every framer-motion animation respect reduced motion](002-global-reduced-motion-for-framer.md) | MEDIUM | DONE |
+| 003 | [Replace the wobbly Shares/Local card press with crisp feedback](003-crisp-card-press-feedback.md) | MEDIUM | DONE |
+| 004 | [Make the Upcoming detail modal close faster than it opens](004-faster-modal-content-exit.md) | MEDIUM | DONE |
 
 ## Execution order
 

@@ -48,10 +48,13 @@ const initialFormState: UpcomingItemForm = {
   status: 'definitely'
 }
 
+const EASE_OUT_QUART = [0.25, 1, 0.5, 1] as const
+
+// Closing is the system responding, so it's quicker than opening
 const modalContentVariants = {
   initial: { opacity: 0 },
-  animate: { opacity: 1, transition: { duration: 0.2 } },
-  exit: { opacity: 0, transition: { duration: 0.4 } },
+  animate: { opacity: 1, transition: { duration: 0.2, ease: EASE_OUT_QUART } },
+  exit: { opacity: 0, transition: { duration: 0.15, ease: EASE_OUT_QUART } },
 }
 
 export default function UpcomingList() {
@@ -330,8 +333,6 @@ export default function UpcomingList() {
                 <motion.div
                   key={item.id}
                   role="listitem"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
                   className="card cursor-pointer overflow-hidden transition-shadow duration-150 hover:shadow-pop"
                   onClick={() => handleCardClick(item)}
                 >
@@ -397,6 +398,7 @@ export default function UpcomingList() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
+            transition={{ duration: 0.15, ease: EASE_OUT_QUART }}
             className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
             onClick={handleCloseModal}
           >
