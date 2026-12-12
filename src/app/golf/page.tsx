@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { SPRING } from '@/lib/motion'
 import { useRouter } from 'next/navigation'
-import { Flag, Map, Plus, Target } from 'lucide-react'
+import { Calendar, Flag, Map, Plus, Target } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
 import { getCourses } from '@/lib/supabase/golf'
 import {
@@ -17,16 +17,18 @@ import {
 } from '@/types/golf'
 import { CourseCard } from '@/components/CourseCard'
 import { AddCourseModal } from '@/components/AddCourseModal'
+import { GolfEventsFeed } from '@/components/GolfEventsFeed'
 import { PlaceMap } from '@/components/PlaceMap'
 import { Place } from '@/types/url-list'
 import PageHeader from '@/components/PageHeader'
 
-type View = 'wants' | 'played' | 'map'
+type View = 'wants' | 'played' | 'events' | 'map'
 
 const VIEWS = [
-  // Short enough that three segments fit a phone without truncating
+  // Short enough that four segments fit a phone without truncating
   { key: 'wants', label: 'To Play', icon: Target },
   { key: 'played', label: 'Played', icon: Flag },
+  { key: 'events', label: 'Events', icon: Calendar },
   { key: 'map', label: 'Map', icon: Map },
 ] as const
 
@@ -134,7 +136,7 @@ export default function GolfPage() {
           ))}
         </div>
 
-        {view !== 'map' && (
+        {view !== 'map' && view !== 'events' && (
           <div className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&::-webkit-scrollbar]:hidden">
             {ACCESS_TYPES.map((type) => {
               const active = accessFilter.includes(type)
@@ -156,7 +158,9 @@ export default function GolfPage() {
           </div>
         )}
 
-        {view === 'map' ? (
+        {view === 'events' ? (
+          <GolfEventsFeed />
+        ) : view === 'map' ? (
           <div className="space-y-2">
             <PlaceMap places={mapPlaces} />
             {unmapped > 0 && (
@@ -218,14 +222,16 @@ export default function GolfPage() {
         )}
       </div>
 
-      <motion.button
-        onClick={() => setIsAdding(true)}
-        whileTap={reduceMotion ? undefined : { scale: 0.92 }}
-        aria-label="Add a course"
-        className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
-      >
-        <Plus className="size-6" />
-      </motion.button>
+      {view !== 'events' && (
+        <motion.button
+          onClick={() => setIsAdding(true)}
+          whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+          aria-label="Add a course"
+          className="fixed bottom-[calc(6rem+env(safe-area-inset-bottom,0px))] right-4 z-30 flex size-14 items-center justify-center rounded-full bg-hue-strong text-on-hue shadow-pop md:bottom-8 md:right-8"
+        >
+          <Plus className="size-6" />
+        </motion.button>
+      )}
 
       <AnimatePresence>
         {isAdding && (

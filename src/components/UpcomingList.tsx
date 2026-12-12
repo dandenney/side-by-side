@@ -13,6 +13,7 @@ import Image from 'next/image'
 import { logComponentError } from '@/lib/logger'
 import { SheetDialog } from '@/components/ui/sheet-dialog'
 import { itemTitle, linkHost } from '@/lib/url-item-title'
+import { parseUpcomingImportParams } from '@/lib/upcoming-import'
 import { FeatureErrorBoundary, ComponentErrorBoundary } from './ErrorBoundaries'
 
 const parseDate = (dateStr: string) => {
@@ -127,6 +128,24 @@ export default function UpcomingList() {
 
   useEffect(() => {
     loadUpcomingEvents()
+  }, [])
+
+  // Support deep-link import (e.g. from golf-events-map's "Add to Side by Side" button)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const imported = parseUpcomingImportParams(window.location.search)
+    if (!imported) return
+
+    setEditingItem(null)
+    setFormData(imported)
+    if (imported.startDate) {
+      const from = parseDate(imported.startDate)
+      const to = imported.endDate ? parseDate(imported.endDate) : from
+      setDateRange({ from, to })
+      setCalendarMonth(from)
+    }
+    setIsModalOpen(true)
+    window.history.replaceState(null, '', window.location.pathname)
   }, [])
 
   useScrollLock(Boolean(selectedItem) || isModalOpen || isCalendarOpen)
