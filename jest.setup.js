@@ -44,16 +44,18 @@ jest.mock('framer-motion', () => ({
 }))
 
 // jsdom has no matchMedia; SheetDialog reads it to pick sheet vs dialog
-window.matchMedia =
-  window.matchMedia ||
-  ((query) => ({
-    matches: false,
-    media: query,
-    addEventListener: jest.fn(),
-    removeEventListener: jest.fn(),
-    addListener: jest.fn(),
-    removeListener: jest.fn(),
-  }))
+if (typeof window !== 'undefined') {
+  window.matchMedia =
+    window.matchMedia ||
+    ((query) => ({
+      matches: false,
+      media: query,
+      addEventListener: jest.fn(),
+      removeEventListener: jest.fn(),
+      addListener: jest.fn(),
+      removeListener: jest.fn(),
+    }))
+}
 
 // Global test utilities
 global.ResizeObserver = jest.fn().mockImplementation(() => ({

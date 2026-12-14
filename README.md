@@ -118,10 +118,13 @@ NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_browser_key
 # Optional — movie lookup in Shares
 OMDB_API_KEY=your_omdb_key
 
-# Optional — elevated access for scripts and server-side uploads.
+# Optional — elevated access for scripts, server-side uploads, and /api/upcoming.
 # NOTE: SUPABASE_SERVICE_ROLE_KEY is a legacy name and does NOT hold a
 # service-role key; SUPABASE_SECRET_KEY is the one with elevated access.
 SUPABASE_SECRET_KEY=your_supabase_secret_key
+
+# Optional — dedicated bearer token for Throughline read-only access to GET /api/upcoming
+THROUGHLINE_API_TOKEN=your_throughline_bearer_token
 
 # Optional — rate limiting. Without these, an in-memory limiter is used
 # (fine for development, not for production). See RATE_LIMITING.md.
@@ -240,6 +243,28 @@ New sections are expected to update the docs alongside the code:
 - Unit tests for utilities and services
 - Component tests with React Testing Library
 - Test coverage reporting
+
+### Upcoming Feed API (Throughline)
+Read-only endpoint for Throughline to fetch upcoming and ongoing plans:
+
+- **Deployed URL:** `GET https://side-by-side-two.vercel.app/api/upcoming?from=YYYY-MM-DD`
+- **Auth:** `Authorization: Bearer <THROUGHLINE_API_TOKEN>`
+- **Required server env vars:** `THROUGHLINE_API_TOKEN`, `SUPABASE_SECRET_KEY`, `NEXT_PUBLIC_SUPABASE_URL`
+- **Query behavior:** Requires a valid `YYYY-MM-DD` `from` date; returns all plans (`tickets`, `definitely`, `maybe`) with `end_date >= from` ordered by `start_date`, `end_date`, `id`. Returns `200` with `[]` when no plans match, `400` for missing/invalid `from`, and `401` for missing/invalid credentials.
+- **Response shape:**
+```json
+[
+  {
+    "id": "uuid-string",
+    "title": "Event title",
+    "startDate": "2026-12-14",
+    "endDate": "2026-12-16",
+    "status": "tickets",
+    "url": "https://example.com"
+  }
+]
+```
+(`url` is `null` when no event URL is set; `status` is `"tickets" | "definitely" | "maybe"`.)
 
 ## Deployment
 
