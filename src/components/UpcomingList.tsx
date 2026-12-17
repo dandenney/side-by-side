@@ -233,36 +233,21 @@ export default function UpcomingList() {
     // A hand-picked date is no longer a suggestion.
     setInferredDateSource(null)
 
-    const formatDateForDb = (date: Date) => {
-      const year = date.getFullYear()
-      const month = String(date.getMonth() + 1).padStart(2, '0')
-      const day = String(date.getDate()).padStart(2, '0')
-      return `${year}-${month}-${day}`
-    }
-
-    if (range?.from && !range?.to) {
-      // First click - set both start and end to the same date (single day event)
-      const singleDayRange = {
-        from: range.from,
-        to: range.from
-      }
-      setDateRange(singleDayRange)
+    setDateRange(range)
+    if (range?.from) {
+      const start = toKey(range.from)
+      const end = toKey(range.to ?? range.from)
       setFormData(prev => ({
         ...prev,
-        startDate: formatDateForDb(range.from!),
-        endDate: formatDateForDb(range.from!),
-      }))
-    } else if (range?.from && range?.to) {
-      // Second click - user wants a date range
-      setDateRange(range)
-      setFormData(prev => ({
-        ...prev,
-        startDate: formatDateForDb(range.from!),
-        endDate: formatDateForDb(range.to!),
+        startDate: start,
+        endDate: end,
       }))
     } else {
-      // Reset/clear
-      setDateRange(range)
+      setFormData(prev => ({
+        ...prev,
+        startDate: '',
+        endDate: '',
+      }))
     }
   }
 
@@ -284,9 +269,9 @@ export default function UpcomingList() {
       let endDate = formData.endDate
       if (!startDate || !endDate) {
         // If no date selected, default to today for both
-        const today = new Date()
-        startDate = today.toISOString().split('T')[0]
-        endDate = today.toISOString().split('T')[0]
+        const today = toKey(new Date())
+        startDate = today
+        endDate = today
       }
       const submitData = { ...formData, startDate, endDate }
       if (editingItem) {
@@ -702,11 +687,10 @@ export default function UpcomingList() {
                     {dateRange?.from ? (
                       dateRange?.to && dateRange.from.getTime() !== dateRange.to.getTime() ? (
                         <>
-                          {formatDate(dateRange.from.toISOString().split('T')[0])} -{" "}
-                          {formatDate(dateRange.to.toISOString().split('T')[0])}
+                          {formatDate(toKey(dateRange.from))} – {formatDate(toKey(dateRange.to))}
                         </>
                       ) : (
-                        formatDate(dateRange.from.toISOString().split('T')[0])
+                        formatDate(toKey(dateRange.from))
                       )
                     ) : (
                       <span className="text-ink-faint">Tap to pick a date</span>
@@ -794,19 +778,37 @@ export default function UpcomingList() {
                         <div className="flex-1 overflow-y-auto p-4">
                           <Calendar
                             mode="range"
+                            resetOnSelect
+                            required
                             month={calendarMonth}
                             onMonthChange={setCalendarMonth}
                             selected={dateRange}
-                            onSelect={(range) => {
-                              handleDateSelect(range)
-                              if (range?.from && (!range?.to || range.from.getTime() === range.to.getTime())) {
-                                // Auto-close for single date selection
-                                setTimeout(() => setIsCalendarOpen(false), 200)
-                              }
-                            }}
+                            onSelect={handleDateSelect}
                             numberOfMonths={1}
-                            className="w-full [&_thead_tr]:grid [&_thead_tr]:grid-cols-7 [&_tbody_tr]:grid [&_tbody_tr]:grid-cols-7 [&_table]:w-full"
+                            className="w-full"
                           />
+                        </div>
+                        <div className="flex items-center justify-between gap-3 border-t border-line-soft px-4 py-3">
+                          <p className="min-w-0 truncate text-sm font-medium tabular-nums text-ink-soft">
+                            {dateRange?.from ? (
+                              dateRange.to && dateRange.from.getTime() !== dateRange.to.getTime() ? (
+                                <>
+                                  {formatDate(toKey(dateRange.from))} – {formatDate(toKey(dateRange.to))}
+                                </>
+                              ) : (
+                                formatDate(toKey(dateRange.from))
+                              )
+                            ) : (
+                              'No date picked'
+                            )}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => setIsCalendarOpen(false)}
+                            className="btn-primary shrink-0 px-5 text-sm"
+                          >
+                            Done
+                          </button>
                         </div>
                       </motion.div>
                     </motion.div>

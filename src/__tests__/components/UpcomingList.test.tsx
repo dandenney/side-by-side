@@ -409,4 +409,85 @@ describe('UpcomingList Component', () => {
       })
     })
   })
+
+  describe('Date Range Selection', () => {
+    const getDayButton = (dayOfMonth: number) => {
+      const cells = Array.from(document.querySelectorAll('td[data-day]'))
+      const match = cells.find((td) => {
+        const iso = td.getAttribute('data-day') || ''
+        return !td.hasAttribute('data-outside') && Number(iso.split('-')[2]) === dayOfMonth
+      })
+      const button = match?.querySelector('button')
+      if (!button) throw new Error(`Day button for ${dayOfMonth} not found`)
+      return { button, iso: match!.getAttribute('data-day')! }
+    }
+
+    it('keeps the calendar open after the first tap and submits a multi-day range', async () => {
+      render(<UpcomingList />)
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /add new event/i }))
+      await userEvent.type(screen.getByLabelText('Title *'), 'Golf Trip')
+
+      fireEvent.click(screen.getByRole('button', { name: /tap to pick a date/i }))
+      expect(screen.getByRole('heading', { name: 'Pick a date' })).toBeInTheDocument()
+
+      const start = getDayButton(10)
+      fireEvent.click(start.button)
+
+      // Calendar stays open long enough to pick an end date (previously auto-closed after 200ms)
+      await new Promise((resolve) => setTimeout(resolve, 250))
+      expect(screen.getByRole('heading', { name: 'Pick a date' })).toBeInTheDocument()
+
+      const end = getDayButton(14)
+      fireEvent.click(end.button)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      fireEvent.click(screen.getByRole('button', { name: /add event/i }))
+
+      await waitFor(() => {
+        expect(mockServices.createUpcomingEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'Golf Trip',
+            startDate: start.iso,
+            endDate: end.iso,
+          })
+        )
+      })
+    })
+
+    it('supports single-day selection and resets cleanly when picking a new range', async () => {
+      render(<UpcomingList />)
+      await waitFor(() => {
+        expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      })
+
+      fireEvent.click(screen.getByRole('button', { name: /add new event/i }))
+      await userEvent.type(screen.getByLabelText('Title *'), 'Concert')
+
+      fireEvent.click(screen.getByRole('button', { name: /tap to pick a date/i }))
+
+      // Pick a range first, then tap a new start date to replace it with a single day
+      fireEvent.click(getDayButton(10).button)
+      fireEvent.click(getDayButton(14).button)
+
+      const replacement = getDayButton(18)
+      fireEvent.click(replacement.button)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+      fireEvent.click(screen.getByRole('button', { name: /add event/i }))
+
+      await waitFor(() => {
+        expect(mockServices.createUpcomingEvent).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'Concert',
+            startDate: replacement.iso,
+            endDate: replacement.iso,
+          })
+        )
+      })
+    })
+  })
 }) 
