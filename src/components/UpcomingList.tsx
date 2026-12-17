@@ -229,14 +229,26 @@ export default function UpcomingList() {
     setInferredDateSource(source)
   }
 
-  const handleDateSelect = (range: DateRange | undefined) => {
+  const handleDateSelect = (range: DateRange | undefined, selectedDay?: Date) => {
     // A hand-picked date is no longer a suggestion.
     setInferredDateSource(null)
 
-    setDateRange(range)
-    if (range?.from) {
-      const start = toKey(range.from)
-      const end = toKey(range.to ?? range.from)
+    let next: DateRange | undefined = range
+    if (selectedDay) {
+      if (!dateRange?.from || dateRange.to) {
+        // Start a fresh selection when nothing is picked or a complete range is already set
+        next = { from: selectedDay, to: undefined }
+      } else if (selectedDay.getTime() < dateRange.from.getTime()) {
+        next = { from: selectedDay, to: dateRange.from }
+      } else {
+        next = { from: dateRange.from, to: selectedDay }
+      }
+    }
+
+    setDateRange(next)
+    if (next?.from) {
+      const start = toKey(next.from)
+      const end = toKey(next.to ?? next.from)
       setFormData(prev => ({
         ...prev,
         startDate: start,
@@ -778,7 +790,6 @@ export default function UpcomingList() {
                         <div className="flex-1 overflow-y-auto p-4">
                           <Calendar
                             mode="range"
-                            resetOnSelect
                             required
                             month={calendarMonth}
                             onMonthChange={setCalendarMonth}
